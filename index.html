@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Leg Club · Kalshi ledger</title>
+<meta name="claude:search" content="A shared betting ledger for a small group of friends who bet on Kalshi. It opens with a bold entry gate over a backdrop of stacked cash and bet slips, shows a rotating banner of gambling one-liners, a podium-style leaderboard with member photos, bets drawn as paper bet slips, a sidebar with group totals and a chart, and an audit log. Bets are split equally among the people in each bet and wins trigger a coin and confetti celebration.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500..900;1,500..800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Pacifico&family=Bungee&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: casino-felt emerald room. Big quote on top, a podium of four members, then a feed of paper bet slips beside a sticky sidebar of totals and chart. Ruby is the one hot accent; ivory paper for slips. */
+:root{
+  --deep:#0a8f86; --navy:#0e2a3a; --glass:rgba(255,255,255,.88);
+  --ivory:#ffffff; --paper:#fffaf0; --ink:#12201b; --mute:rgba(255,255,255,.88); --pmute:#5f7168; --tint:rgba(255,255,255,.18);
+  --ruby:#ff5e5b; --ruby2:#ff857f; --sun:#ffd23f; --teal:#10bfae; --sky:#6fd8ee; --win:#fff; --loss:#fff;
+  --line:rgba(255,255,255,.4); --line2:rgba(255,255,255,.22);
+  --serif:'Playfair Display',Georgia,'Times New Roman',serif; --sans:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--deep);color:var(--ivory);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;font-variant-numeric:lining-nums}
+body.gated{overflow:hidden}
+body.gated #app{visibility:hidden}
+#bgimg{transition:filter 1.1s ease,transform 1.1s ease}
+body.gated #bgimg{filter:blur(22px) saturate(1.5) brightness(1.7);transform:scale(1.1)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+.pos{color:var(--win)} .neg{color:var(--loss)} .zero{color:var(--mute)}
+
+/* light surfaces: cards and modal flip the palette to dark ink on white */
+.glass,.sheet{--ivory:#0e2a3a;--mute:#55707f;--line:rgba(14,42,58,.14);--line2:rgba(14,42,58,.08);--win:#0b9a6a;--loss:#e0364f;--tint:rgba(14,42,58,.06);color:var(--ivory)}
+.glass .btn,.sheet .btn{background:rgba(14,42,58,.07);border-color:rgba(14,42,58,.16);color:var(--ivory)}
+.glass .btn:hover,.sheet .btn:hover{background:rgba(14,42,58,.14)}
+.glass .btn.gold,.sheet .btn.gold{background:linear-gradient(135deg,#ff6b63,#ff4f6e);border-color:transparent;color:#fff}
+.glass .btn.danger:hover,.sheet .btn.danger:hover{color:#e0364f;border-color:#e0364f}
+/* backdrop */
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;filter:saturate(1.3) brightness(1.2) contrast(1.1)}
+#bgimg{position:fixed;inset:0;z-index:0;background:#8a6a3a url('bg.jpg') center/cover no-repeat;filter:saturate(1.5) brightness(1.9) contrast(1.05)}
+#shade{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(135deg,rgba(16,191,174,.80) 0%,rgba(16,150,190,.66) 45%,rgba(255,94,91,.58) 100%)}
+
+/* gate */
+#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(90% 70% at 50% 45%,rgba(14,42,58,.05),rgba(14,42,58,.5) 80%);transition:opacity .8s ease,transform .8s ease}
+#gate.leave{opacity:0;transform:scale(1.05);pointer-events:none}
+.frame{position:relative;max-width:780px;padding:clamp(34px,6vw,66px) clamp(22px,5vw,62px);border-radius:28px;border:1px solid rgba(255,255,255,.4);background:rgba(14,42,58,.72);backdrop-filter:blur(10px);box-shadow:0 30px 120px rgba(0,0,0,.4),0 0 100px rgba(255,94,91,.3)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--ruby2)}
+.glass .eyebrow,.sheet .eyebrow{color:#e0453f}
+.eyebrow.gate-brand{font-size:clamp(17px,3.2vw,26px);letter-spacing:.32em;font-weight:500;color:#ff9a8f}
+.gate-h{font-family:var(--serif);font-weight:800;font-size:clamp(40px,8vw,86px);line-height:.98;margin:18px 0 14px;letter-spacing:-.01em;text-wrap:balance}
+.gate-h em{display:block;font-family:'Pacifico',cursive;font-style:normal;font-weight:400;color:#5ff5d8;font-size:.46em;line-height:1.3;margin-top:.5em;letter-spacing:0;text-shadow:0 2px 24px rgba(16,191,174,.55)}
+.gate-p{color:var(--mute);max-width:46ch;margin:0 auto 30px;font-size:16px;text-wrap:balance}
+.enter{background:linear-gradient(135deg,#ff5d74,#ff3d6e);border:0;color:#fff;padding:17px 36px;border-radius:999px;letter-spacing:.14em;text-transform:uppercase;font-size:13px;font-weight:800;transition:transform .2s,box-shadow .25s;box-shadow:0 10px 40px rgba(255,61,110,.45)}
+.enter:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 16px 60px rgba(255,61,110,.65)}
+.rise{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+.d1{animation-delay:.15s}.d2{animation-delay:.35s}.d3{animation-delay:.55s}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+/* shell */
+#app{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:0 22px 70px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:22px 0 0}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.chip-mark{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8fa0,#ff3d6e 60%,#c4163f);display:grid;place-items:center;border:3px dashed rgba(255,255,255,.65);box-shadow:0 6px 24px rgba(255,61,110,.5);font-family:var(--serif);font-weight:800;font-size:15px;color:#fff}
+.brand b{font-family:var(--serif);font-size:22px;font-weight:800;letter-spacing:.01em;display:block;line-height:1.1}
+.brand small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.26em;color:var(--mute);text-transform:uppercase}
+.status{font-family:var(--mono);font-size:11px;color:var(--mute);display:flex;align-items:center;gap:7px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
+.status.live i{background:var(--win);box-shadow:0 0 12px var(--win)}
+.sel{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);border-radius:12px;padding:10px 12px;min-width:150px;color:#fff}
+.glass .sel{background:rgba(14,42,58,.06);border-color:rgba(14,42,58,.18);color:var(--ivory)}
+.sel option{color:#111;background:#fff}
+.btn{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);border-radius:12px;padding:10px 18px;font-weight:700;font-size:13px;transition:transform .15s,background .2s,border-color .2s}
+.btn:hover{background:rgba(255,255,255,.32);transform:translateY(-1px)}
+.btn.gold{background:linear-gradient(135deg,#ff5d74,#ff3d6e);border-color:transparent;color:#fff;box-shadow:0 8px 26px rgba(255,61,110,.35)}
+.btn.gold:hover{box-shadow:0 12px 34px rgba(255,61,110,.55)}
+.btn.sm{padding:7px 13px;font-size:12px;border-radius:10px}
+.btn.ghost{background:transparent}
+.btn.danger:hover{border-color:var(--loss);color:var(--loss)}
+
+.hero{padding:42px 0 30px;cursor:pointer;user-select:none}
+.hero .kick{font-family:var(--mono);font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#fff3b0;display:flex;align-items:center;gap:12px}
+.hero .kick::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.q{font-family:var(--serif);font-style:italic;font-weight:700;font-size:clamp(34px,6.4vw,76px);line-height:1.04;min-height:2.2em;display:flex;align-items:center;margin-top:14px;text-wrap:balance;text-shadow:0 4px 40px rgba(14,42,58,.5);transition:opacity .45s ease,transform .45s ease}
+.q.out{opacity:0;transform:translateY(12px)}
+
+.notice[hidden]{display:none!important}
+.notice{border-radius:14px;border:0;background:var(--sun);padding:12px 16px;margin-bottom:18px;font-size:13px;color:#3a2d00;box-shadow:0 8px 30px rgba(14,42,58,.2)}
+#nudge{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sh-row{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 16px}
+h2.sh{font-family:var(--serif);font-weight:800;font-size:30px;margin:0;letter-spacing:-.005em;text-shadow:0 2px 16px rgba(14,42,58,.35)}
+.glass h2.sh,.sheet h2.sh{text-shadow:none}
+.sub{font-size:12.5px;color:var(--mute)}
+.glass{background:var(--glass);border:1px solid rgba(255,255,255,.7);border-radius:22px;backdrop-filter:blur(12px);box-shadow:0 18px 50px rgba(14,42,58,.22)}
+
+/* podium */
+.podium{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:36px}
+.podium .pl{flex:1 1 176px;width:auto;min-width:0}
+.podium .addcard{flex:1 1 100%}
+.pl{position:relative;text-align:left;padding:14px 16px 12px;border-radius:18px;display:flex;flex-direction:column;gap:9px;transition:transform .25s,border-color .25s,box-shadow .25s;width:100%;color:var(--ivory)}
+.pl:hover{transform:translateY(-4px);box-shadow:0 24px 60px rgba(14,42,58,.3)}
+.pl.first{box-shadow:0 18px 60px rgba(255,210,63,.55),0 0 0 3px var(--sun)}
+.pl.off{opacity:.62}
+.rk{position:absolute;top:10px;right:14px;font-family:var(--serif);font-weight:800;font-size:15px;color:rgba(14,42,58,.28)}
+.pl.first .rk{color:#f5a300}
+.lead{position:absolute;top:-11px;left:22px;background:var(--sun);color:#3a2d00;font-family:var(--mono);font-size:10px;letter-spacing:.2em;padding:3px 10px;border-radius:999px;font-weight:600}
+.pl-top{display:flex;align-items:center;gap:11px;padding-right:18px}
+.pl-name{font-family:var(--serif);font-size:18px;font-weight:700;line-height:1.1}
+.pl-sub{font-size:11px;color:var(--mute);margin-top:2px}
+.pl-net{font-family:var(--serif);font-size:22px;font-weight:800;line-height:1;letter-spacing:-.01em}
+.pl-row{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--mute);border-top:1px solid var(--line2);padding-top:8px;white-space:nowrap}
+.pl-row b{color:var(--ivory);font-weight:700}
+.addcard{border:2px dashed rgba(255,255,255,.7);align-items:center;justify-content:center;flex-direction:row;gap:12px;grid-column:1/-1;min-height:48px;padding:10px;color:#fff;background:rgba(255,255,255,.12);font-weight:700;letter-spacing:.06em;box-shadow:none}
+.addcard:hover{background:rgba(255,255,255,.24)}
+.addcard .plus{font-family:var(--serif);font-size:30px;line-height:1}
+
+.av{--s:44px;width:var(--s);height:var(--s);border-radius:50%;object-fit:cover;flex:none;display:inline-block;border:2px solid #fff;background:#cfe9e6}
+.av.ini{display:inline-grid;place-items:center;font-family:var(--serif);font-weight:800;font-size:calc(var(--s)*.4);color:#fff;background:linear-gradient(145deg,#ffb347,#ff5e5b)}
+.av.ring{box-shadow:0 0 0 4px #fff,0 0 0 7px var(--ruby),0 0 40px rgba(255,94,91,.4)}
+.stack{display:inline-flex}.stack .av{margin-left:-9px;border-color:var(--paper);border-width:2px}.stack .av:first-child{margin-left:0}
+.avwrap{position:relative;display:inline-block;flex:none}
+.camb{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;background:var(--sun);color:#3a2d00;border:2px solid #fff;display:grid;place-items:center;font-size:12px;font-weight:800;line-height:1;cursor:pointer;transition:transform .2s}
+.camb:hover{transform:scale(1.15)}
+
+/* main grid */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start;margin-bottom:44px}
+.side{position:sticky;top:16px;display:flex;flex-direction:column;gap:16px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{padding:16px 18px;border-radius:18px}
+.tile .k{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.tile .v{font-family:var(--serif);font-size:30px;font-weight:800;margin-top:4px;line-height:1.05}
+.tile .s{font-size:11.5px;color:var(--mute);margin-top:3px}
+.tile.hot{background:linear-gradient(135deg,#ff6b63,#ff9d3d);border-color:transparent;--ivory:#fff;--mute:rgba(255,255,255,.92);color:#fff}
+.panelx{padding:18px}
+.panelx h3{font-family:var(--serif);font-size:20px;margin:0 0 8px;font-weight:700}
+.chart svg{width:100%;height:auto;display:block}
+.chart text{font-family:var(--mono);font-size:11px;fill:var(--mute)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);padding:2px 0 6px}
+.legend i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle;border-radius:2px}
+.empty{padding:36px 22px;text-align:center;color:var(--mute)}
+.empty h3{font-family:var(--serif);font-size:24px;color:var(--ivory);margin:0 0 8px;font-weight:700}
+.mini{display:flex;flex-direction:column;gap:10px;font-size:12.5px}
+.mini div{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding-bottom:10px;border-bottom:1px dashed var(--line2)}
+.mini .mono{color:var(--mute);font-size:10.5px}
+
+/* day + slips */
+.day{margin-bottom:30px}
+.day-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.day-h h3{font-family:var(--serif);font-size:22px;margin:0;font-weight:700;text-shadow:0 2px 14px rgba(14,42,58,.35)}
+.day-h .meta{font-size:12px;color:var(--mute)}
+.bet{--np:var(--paper);position:relative;color:var(--ink);background:var(--paper);border-radius:14px;padding:18px 22px 14px;margin-bottom:14px;display:grid;grid-template-columns:1fr auto;gap:12px 24px;box-shadow:0 14px 40px rgba(0,0,0,.35);
+  -webkit-mask:radial-gradient(circle 10px at 0 46%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 46%,#0000 97%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 10px at 0 46%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 46%,#0000 97%,#000) right/51% 100% no-repeat}
+.bet::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--ruby)}
+.bet.won::before{background:#12b37a}.bet.lost::before{background:#d33a4e}.bet.open::before{background:var(--sun)}.bet.void::before{background:#999}
+.bet.void{opacity:.72}
+.b-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.b-top h4{margin:0;font-size:17px;font-weight:800;letter-spacing:-.005em}
+.void h4{text-decoration:line-through}
+.pill{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;padding:3px 9px;border-radius:999px;font-weight:600}
+.bet .pill.won{background:#12b37a;color:#fff}.bet .pill.lost{background:#d33a4e;color:#fff}.bet .pill.open{background:var(--sun);color:#3a2d00}.bet .pill.void{background:#999;color:#fff}
+.tbl .pill.won,.sheet .pill.won{background:rgba(11,154,106,.14);color:#0b9a6a}.tbl .pill.lost,.sheet .pill.lost{background:rgba(224,54,79,.12);color:#e0364f}.tbl .pill.open,.sheet .pill.open{background:rgba(255,210,63,.35);color:#7a5200}.tbl .pill.void,.sheet .pill.void{background:rgba(14,42,58,.08);color:var(--mute)}
+.bet .pill.kind{background:rgba(18,32,27,.1);color:var(--ink)}
+.lb{overflow:hidden}
+.lb-row{display:grid;grid-template-columns:28px 190px 1fr 120px;gap:4px 16px;align-items:center;padding:16px 22px;border-bottom:1px solid var(--line2)}
+.lb-row:last-child{border-bottom:0}
+.lb-rk{font-family:var(--serif);font-weight:800;font-size:22px;color:rgba(14,42,58,.3)}
+.lb-row:first-child .lb-rk{color:#f5a300}
+.lb-bar{height:14px;border-radius:99px;background:rgba(14,42,58,.09);overflow:hidden}
+.lb-bar i{display:block;height:100%;border-radius:99px;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.lb-bar i.pos{background:linear-gradient(90deg,#10bfae,#3ddc97)}.lb-bar i.neg{background:linear-gradient(90deg,#ff5e5b,#ff8d6b)}
+.lb-net{font-family:var(--serif);font-weight:800;font-size:26px;text-align:right}
+.lb-sub{grid-column:2/-1;font-size:12px;color:var(--mute)}
+.b-meta{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--pmute);margin-top:7px}
+.b-meta b{color:var(--ink)}
+.b-in{display:flex;align-items:center;gap:10px;margin-top:11px;font-size:12.5px;color:#34463e;flex-wrap:wrap}
+.b-note{font-size:12.5px;color:var(--pmute);margin-top:6px;font-style:italic}
+.b-nums{text-align:right;min-width:170px}
+.b-nums .big{font-family:var(--serif);font-size:30px;font-weight:800;line-height:1}
+.b-nums .sm{font-size:12px;color:var(--pmute);margin-top:4px}
+.bet .pos{color:#0b8a5a}.bet .neg{color:#c4283a}.bet .zero{color:var(--pmute)}
+.heads{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px}
+.head{font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(18,32,27,.07)}
+.acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;border-top:2px dashed rgba(18,32,27,.2);padding-top:12px}
+.bet .btn{background:rgba(18,32,27,.07);border-color:rgba(18,32,27,.18);color:var(--ink)}
+.bet .btn:hover{background:rgba(18,32,27,.14)}
+.bet .btn.gold{background:linear-gradient(135deg,#ff5d74,#ff3d6e);color:#fff;border-color:transparent}
+.bet .btn.danger:hover{color:#c4283a;border-color:#c4283a}
+.stampw{position:absolute;right:190px;top:12px;transform:rotate(-8deg);border:2px solid #12b37a;color:#12b37a;font-family:var(--mono);font-weight:600;letter-spacing:.2em;font-size:11px;padding:3px 9px;border-radius:6px;opacity:.85}
+.bet.won::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:sheen 6s ease-in-out infinite;pointer-events:none}
+@keyframes sheen{0%,70%{left:-40%}100%{left:130%}}
+
+/* audit */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:500;white-space:nowrap}
+.tbl td{padding:11px 14px;border-bottom:1px solid var(--line2);vertical-align:top}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl tfoot td{border-top:1px solid var(--ruby2);border-bottom:0;font-weight:800}
+.scroll{overflow-x:auto}
+.who{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.foot{margin-top:46px;text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--mute)}
+.foot-act{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+
+/* modal */
+#modal{position:fixed;inset:0;z-index:80;background:rgba(14,42,58,.6);backdrop-filter:blur(6px);display:none;align-items:flex-start;justify-content:center;padding:4vh 14px;overflow:auto}
+#modal.on{display:flex}
+.sheet{width:100%;max-width:580px;background:#fff;border:0;border-radius:24px;padding:28px;position:relative;box-shadow:0 40px 140px rgba(0,0,0,.7);animation:rise .35s ease both}
+.sheet.wide{max-width:900px}
+.sheet h2{font-family:var(--serif);font-weight:800;font-size:30px;margin:0 0 18px}
+.x{position:absolute;top:14px;right:16px;background:none;border:0;font-size:28px;color:var(--mute);line-height:1}
+.x:hover{color:var(--ivory)}
+.f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.f label,.f .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.f input[type=text],.f input[type=number],.f input[type=date],.f select,.f textarea{background:rgba(14,42,58,.05);border:1px solid rgba(14,42,58,.18);border-radius:12px;padding:12px 13px;width:100%}
+.f input:focus,.f select:focus,.f textarea:focus{outline:none;border-color:var(--ruby2);box-shadow:0 0 0 3px rgba(255,77,106,.25)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg label,.chip{cursor:pointer;font-family:var(--sans);font-size:13px;letter-spacing:0;text-transform:none;color:var(--ivory)}
+.seg input,.chip input{position:absolute;opacity:0;pointer-events:none}
+.seg span,.chip span{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;border:1px solid rgba(14,42,58,.18);background:rgba(14,42,58,.04);transition:all .2s}
+.seg input:checked+span,.chip input:checked+span{border-color:var(--ruby);background:var(--ruby);color:#fff}
+.seg input:focus-visible+span,.chip input:focus-visible+span{outline:2px solid var(--sun)}
+.preview{border:1px dashed rgba(14,42,58,.25);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--ivory);margin-bottom:16px;background:rgba(255,210,63,.22)}
+.preview b{color:#8a5a00}
+.preview b.pos{color:#0b9a6a}.preview b.neg{color:#e0364f}
+.acts-row{display:flex;gap:10px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+.a-head{display:flex;gap:26px;align-items:center;margin-bottom:24px;flex-wrap:wrap}
+.a-head h2{margin:0 0 6px;font-size:40px}
+.a-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:22px}
+.a-stats div{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(14,42,58,.03)}
+.a-stats .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.a-stats .v{font-family:var(--serif);font-size:24px;font-weight:800;margin-top:3px}
+.h3s{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#e0453f;margin:22px 0 8px}
+.mc-sub{font-size:12px;color:var(--mute)}
+
+/* celebration */
+#win{position:fixed;inset:0;z-index:90;pointer-events:none;display:none}
+#win.on{display:block}
+#winfx{position:absolute;inset:0;width:100%;height:100%}
+#wintxt{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;width:min(92vw,720px);animation:winpop 4.6s cubic-bezier(.2,.8,.2,1) both}
+#wintxt .e{font-family:var(--mono);font-size:12px;letter-spacing:.4em;color:#b8fff0;text-transform:uppercase}
+#wintxt .w{font-family:'Bungee',var(--sans);font-weight:400;font-size:clamp(52px,12.5vw,132px);line-height:1;color:#4dffc3;text-shadow:0 0 50px rgba(77,255,195,.55),0 6px 0 #0a8f86;letter-spacing:.02em;margin-top:8px}
+#wintxt .a{font-family:var(--sans);font-weight:800;font-size:clamp(26px,5vw,48px);color:#fff;margin-top:14px}
+#wintxt .m{font-size:15px;color:#d6fff4;margin-top:10px}
+@keyframes winpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}16%{transform:translate(-50%,-50%) scale(1)}84%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.03)}}
+#win::before{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 42%,rgba(8,40,52,.9),rgba(4,16,26,.94));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:dim 4.6s ease both}
+@keyframes dim{0%{opacity:0}8%{opacity:1}88%{opacity:1}100%{opacity:0}}
+/* loss */
+#loss{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;background:radial-gradient(70% 60% at 50% 42%,rgba(40,14,22,.9),rgba(14,6,12,.95));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:dimIn .35s ease both}
+#loss.on{display:flex}
+@keyframes dimIn{from{opacity:0}to{opacity:1}}
+#loss .box{max-width:720px;animation:lossIn .7s cubic-bezier(.2,.9,.25,1) both}
+#loss .e{font-family:var(--mono);font-size:12px;letter-spacing:.4em;color:#ffc2b8;text-transform:uppercase}
+#loss .l{font-family:'Bungee',var(--sans);font-size:clamp(36px,9vw,92px);line-height:1.05;color:#ff7a59;text-shadow:0 0 50px rgba(255,122,89,.45),0 6px 0 #a02c1c;margin:14px 0 8px;animation:nudge 1.6s ease-in-out .8s infinite}
+#loss .a{font-family:var(--sans);font-weight:800;font-size:clamp(20px,4vw,34px);color:#fff}
+#loss .m{font-size:14px;color:#ffd9d2;margin-top:8px}
+#loss .acts{display:flex;gap:12px;justify-content:center;margin-top:26px;flex-wrap:wrap}
+#loss .go{background:linear-gradient(135deg,#ff7a59,#ff4f6e);color:#fff;border:0;border-radius:99px;padding:15px 30px;font-weight:800;font-size:14px;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 12px 40px rgba(255,90,90,.45);cursor:pointer}
+#loss .no{background:transparent;color:#ffd9d2;border:1px solid rgba(255,217,210,.4);border-radius:99px;padding:15px 24px;font-weight:600;font-size:13px;cursor:pointer}
+@keyframes lossIn{0%{opacity:0;transform:translateY(-40px) scale(.92)}60%{transform:translateY(6px) scale(1.01)}100%{opacity:1;transform:none}}
+@keyframes nudge{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#0e2a3a;color:#fff;border:1px solid var(--ruby2);border-radius:14px;padding:13px 20px;z-index:99;opacity:0;pointer-events:none;transition:all .3s;max-width:90vw;font-size:13px}
+#toast.on{opacity:1;transform:translateX(-50%)}
+
+@media (max-width:980px){
+  .main{grid-template-columns:1fr}
+  .side{position:static}
+}
+@media (max-width:640px){
+  .lb-row{grid-template-columns:24px 1fr 100px;padding:14px 16px}.lb-bar{grid-column:1/-1;order:5}.lb-sub{grid-column:1/-1;order:6}
+  .a-stats{grid-template-columns:repeat(2,1fr)}
+  .bet{grid-template-columns:1fr}.b-nums{text-align:left}.heads{justify-content:flex-start}.stampw{right:16px}
+  .row2{grid-template-columns:1fr}
+  .brand{width:100%}
+  .pl-row span:nth-child(2){display:none}
+  .podium .pl{flex-basis:150px}.pl-name{font-size:16px}
+}
+</style>
+</head>
+<body class="gated">
+<canvas id="bg" aria-hidden="true" style="display:none"></canvas>
+<div id="bgimg" aria-hidden="true"></div>
+<div id="shade"></div>
+
+<div id="gate" role="dialog" aria-label="Entry">
+  <div class="frame">
+    <div class="eyebrow gate-brand rise">One Leg Club</div>
+    <h1 class="gate-h rise d1">Enter at your own risk.<em>We walk in broke, we walk out rich.</em></h1>
+    <p class="gate-p rise d2">Our bets. Our money. Our wins.</p>
+    <button class="enter rise d3" id="enter" type="button">I'm in. No going back.</button>
+  </div>
+</div>
+
+<div id="app">
+  <header class="top">
+    <div class="brand"><span class="chip-mark">OLC</span><div><b>One Leg Club</b><small>Kalshi ledger</small></div></div>
+    <div class="status" id="status"><i></i><span>Opening the vault</span></div>
+    <select class="sel" id="actor" aria-label="Who are you?"><option value="">Who are you?</option></select>
+    <button class="btn gold" id="newbet" type="button" data-act="new-bet">Place a bet</button>
+  </header>
+
+  <section class="hero" id="banner" title="Tap for the next one">
+    <div class="kick" id="qmeta"></div>
+    <div class="q" id="q" aria-live="polite"></div>
+  </section>
+
+  <div id="nudge" class="notice" hidden></div>
+  <div id="viewonly" class="notice" hidden>You are in view-only mode. Ask the owner of this page to share it with you as a Contributor so you can place and settle bets.</div>
+
+  <section id="standings"><div class="empty">Opening the books...</div></section>
+  <section id="leaderboard" style="margin-bottom:44px"></section>
+
+  <div class="main">
+    <section id="feed"></section>
+    <aside class="side" id="side"></aside>
+  </div>
+
+  <section id="audit"></section>
+
+  <div class="foot">Every bet, result, edit and deletion lands in the audit log for all of you to see.</div>
+  <div class="foot-act" id="bgctl"><button class="btn sm ghost" type="button" data-act="set-bg">Set backdrop photo</button><button class="btn sm ghost" type="button" data-act="reset-bg">Reset backdrop</button><input type="file" id="bgFile" accept="image/*" hidden></div>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+<div id="win" aria-hidden="true"><canvas id="winfx"></canvas><div id="wintxt"><div class="e" id="winE"></div><div class="w">WINNER</div><div class="a" id="winA"></div><div class="m" id="winM"></div></div></div>
+<div id="loss" role="dialog" aria-label="Bet lost"><div class="box"><div class="e" id="lossE"></div><div class="l">One more bet tonight?</div><div class="a" id="lossA"></div><div class="m" id="lossM"></div><div class="acts"><button class="go" id="lossGo" type="button">Yes. One more.</button><button class="no" id="lossNo" type="button">Not tonight</button></div></div></div>
+<input type="file" id="cardFile" accept="image/*" hidden>
+<div id="toast" role="status"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var S={members:[],bets:[],log:[],actor:null,canWrite:true,isOwner:false,db:null,gotM:false,modal:null,logFilter:''};
+try{S.actor=localStorage.getItem('syn.actor')||null}catch(e){}
+
+/* ---------- quotes ---------- */
+var QUOTES=[
+ "Scared money doesn't make money.",
+ "Bet big. Win big. Tell the story forever.",
+ "One leg can't stop us.",
+ "Fortune favors the bold, and the bold split it four ways.",
+ "We don't chase losses. We chase legends.",
+ "Variance is just luck warming up.",
+ "Every empty slip is a future flex.",
+ "Cash out? Never heard of her.",
+ "The only bad bet is the one you didn't place.",
+ "The odds are a suggestion.",
+ "Winners are just losers who bet one more time.",
+ "Small bets are for people with small stories.",
+ "Four friends. One bankroll. Zero fear."
+];
+var qi=Math.floor(Math.random()*QUOTES.length),qt=null;
+function showQuote(first){
+  var q=$('#q'),m=$('#qmeta');
+  function set(){q.textContent=QUOTES[qi];m.textContent='Words to bet by · '+String(qi+1).padStart(2,'0')+' / '+String(QUOTES.length).padStart(2,'0');}
+  if(first){set();return}
+  q.classList.add('out');
+  setTimeout(function(){set();q.classList.remove('out')},450);
+}
+function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote(false)}
+function startQuotes(){showQuote(true);clearInterval(qt);qt=setInterval(nextQuote,5600)}
+$('#banner').addEventListener('click',function(){clearInterval(qt);nextQuote();qt=setInterval(nextQuote,5600)});
+showQuote(true);
+
+/* ---------- gate ---------- */
+(function(){
+  var g=$('#gate');
+  $('#enter').addEventListener('click',function(){
+    g.classList.add('leave');
+    setTimeout(function(){g.remove();document.body.classList.remove('gated')},800);
+  });
+})();
+
+/* ---------- stacked cash + bet slips backdrop ---------- */
+function drawSlip(x,o,r){
+  var W=o.W,H=o.H,k,yy;
+  x.save();x.translate(o.x,o.y);x.rotate(o.a);
+  x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=16;x.shadowOffsetY=5;
+  var g=x.createLinearGradient(-W/2,-H/2,W/2,H/2);g.addColorStop(0,'#fffaf0');g.addColorStop(1,'#e8dcb8');
+  x.fillStyle=g;x.fillRect(-W/2,-H/2,W,H);
+  x.shadowColor='transparent';x.shadowBlur=0;x.shadowOffsetY=0;
+  x.fillStyle='#ff4d6a';x.fillRect(-W/2,-H/2,W,H*.14);
+  x.fillStyle='#fff';x.font='700 '+Math.round(H*.07)+'px monospace';x.textBaseline='middle';x.fillText('BET SLIP',-W/2+W*.08,-H/2+H*.07);
+  x.fillStyle='rgba(30,30,30,.55)';
+  for(k=0;k<4;k++){yy=-H/2+H*(.2+k*.08);x.fillRect(-W/2+W*.08,yy,W*(.45+r()*.3),H*.02);x.fillRect(W/2-W*.26,yy,W*.18,H*.02)}
+  x.fillStyle=o.yes?'rgba(10,130,80,.95)':'rgba(200,40,60,.92)';
+  x.font='800 '+Math.round(H*.13)+'px serif';x.fillText(o.yes?'YES':'+150',-W/2+W*.08,-H/2+H*.6);
+  x.strokeStyle='rgba(60,50,30,.6)';x.lineWidth=1;x.setLineDash([3,3]);x.beginPath();x.moveTo(-W/2,-H/2+H*.45);x.lineTo(W/2,-H/2+H*.45);x.stroke();x.setLineDash([]);
+  x.fillStyle='rgba(20,20,20,.82)';
+  for(k=0;k<22;k++){x.fillRect(-W/2+W*.08+k*(W*.84/22),H/2-H*.2,(k%3===0?2.2:1.2),H*.13)}
+  if(o.stamp){x.save();x.translate(W*.12,-H*.02);x.rotate(-.35);x.strokeStyle='rgba(10,140,90,.9)';x.lineWidth=2;x.strokeRect(-W*.3,-H*.06,W*.6,H*.12);x.fillStyle='rgba(10,140,90,.9)';x.font='700 '+Math.round(H*.075)+'px sans-serif';x.textAlign='center';x.fillText('WINNER',0,0);x.restore()}
+  x.restore();
+}
+function paintMoney(){
+  var c=$('#bg'),dpr=Math.min(window.devicePixelRatio||1,2),w=window.innerWidth,h=window.innerHeight;
+  c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);
+  var x=c.getContext('2d');if(!x)return;
+  x.scale(dpr,dpr);x.fillStyle='#0a3a2f';x.fillRect(0,0,w,h);
+  var seed=11;function r(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296}
+  var n=Math.ceil(w*h/5200),rolls=[],i;
+  for(i=0;i<n;i++)rolls.push({x:r()*(w+140)-70,y:r()*(h+140)-70,a:r()*Math.PI*2,L:70+r()*52,R:24+r()*18,bill:r()<.45,band:.2+r()*.45});
+  for(i=0;i<Math.ceil(n/4);i++)rolls.push({slip:true,x:r()*(w+80)-40,y:r()*(h+80)-40,a:(r()-.5)*1.5,W:58+r()*22,H:100+r()*34,yes:r()<.55,stamp:r()<.35});
+  rolls.sort(function(a,b){return a.y-b.y});
+  rolls.forEach(function(o){
+    if(o.slip){drawSlip(x,o,r);return}
+    var L=o.L,R=o.R,y;
+    x.save();x.translate(o.x,o.y);x.rotate(o.a);
+    x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=14;x.shadowOffsetY=4;
+    var g=x.createLinearGradient(0,-R,0,R);
+    g.addColorStop(0,'#6f8a78');g.addColorStop(.3,'#eaf3e2');g.addColorStop(.6,'#bfd5b6');g.addColorStop(1,'#456350');
+    x.fillStyle=g;x.fillRect(-L/2,-R,L,2*R);
+    x.shadowColor='transparent';x.shadowBlur=0;x.shadowOffsetY=0;
+    x.strokeStyle='rgba(15,40,30,.42)';x.lineWidth=1;
+    for(y=-R+3;y<R;y+=3.4){x.beginPath();x.moveTo(-L/2,y);x.lineTo(L/2,y);x.stroke()}
+    if(o.bill){
+      x.fillStyle='rgba(140,210,150,.95)';x.fillRect(-L/2+4,-R*.55,L*.46,R*1.1);
+      x.fillStyle='rgba(20,70,40,.85)';x.font='700 '+Math.round(R*.55)+'px serif';x.textBaseline='middle';x.fillText('100',-L/2+8,0);
+    }
+    x.fillStyle='rgba(255,77,106,.95)';x.fillRect(-L/2+L*o.band,-R-1,5,2*R+2);
+    x.beginPath();x.ellipse(L/2,0,R*.38,R,0,0,Math.PI*2);x.fillStyle='#a9c4a8';x.fill();
+    x.strokeStyle='rgba(20,40,30,.7)';
+    for(var k=1;k<7;k++){var s=k/7;x.beginPath();x.ellipse(L/2,0,R*.38*s,R*s,0,0,Math.PI*2);x.stroke()}
+    x.restore();
+  });
+}
+
+
+/* ---------- money + split ---------- */
+function usd(c){var a=Math.abs(c);return '$'+(a/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function signed(c){return (c>0?'+':c<0?'−':'')+usd(c)}
+function cls(c){return c>0?'pos':c<0?'neg':'zero'}
+function seedOf(id){var s=0,i;id=String(id||'');for(i=0;i<id.length;i++)s+=id.charCodeAt(i);return s}
+function split(total,ids,seed){
+  var n=ids.length,o={};if(!n)return o;
+  var rot=[],i,st=seed%n;for(i=0;i<n;i++)rot.push(ids[(i+st)%n]);
+  var b=Math.floor(total/n),rem=total-b*n;
+  rot.forEach(function(id){o[id]=b+(rem>0?1:0);if(rem>0)rem--});
+  return o;
+}
+function shares(b){
+  var ids=b.participants||[],sd=seedOf(b.id),st=split(b.stakeC||0,ids,sd),pay=null,net={};
+  if(b.status==='won'||b.status==='lost'){
+    pay=split(b.status==='won'?(b.payoutC||0):0,ids,sd);
+    ids.forEach(function(i){net[i]=pay[i]-st[i]});
+  }
+  return {stake:st,pay:pay,net:net};
+}
+function chrono(a,b){return a.date===b.date?(a.createdAt||0)-(b.createdAt||0):(a.date<b.date?-1:1)}
+function member(id){for(var i=0;i<S.members.length;i++)if(S.members[i].id===id)return S.members[i];return null}
+function nameOf(id){var m=member(id);return m?m.name:'Former member'}
+function initials(n){return String(n||'?').trim().split(/\s+/).slice(0,2).map(function(w){return w.charAt(0)}).join('').toUpperCase()||'?'}
+function avatar(id,px,extra){
+  var m=member(id),n=m?m.name:'?';
+  if(m&&m.photo&&/^data:image\//.test(m.photo))return '<img class="av '+(extra||'')+'" style="--s:'+px+'px" src="'+esc(m.photo)+'" alt="'+esc(n)+'">';
+  return '<span class="av ini '+(extra||'')+'" style="--s:'+px+'px" role="img" aria-label="'+esc(n)+'">'+esc(initials(n))+'</span>';
+}
+function dayLabel(d){var p=String(d).split('-');if(p.length!==3)return d;return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})}
+function dayShort(d){var p=String(d).split('-');if(p.length!==3)return d;return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+function tstamp(t){return new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+function todayStr(){var d=new Date(),m=d.getMonth()+1,dd=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(dd<10?'0':'')+dd}
+
+/* ---------- stats ---------- */
+function stats(){
+  var st={};
+  function ens(id){return st[id]||(st[id]={id:id,net:0,netG:0,netP:0,staked:0,won:0,lost:0,atRisk:0,open:0,bets:0,rows:[]})}
+  S.members.forEach(function(m){ens(m.id)});
+  S.bets.slice().sort(chrono).forEach(function(b){
+    var sh=shares(b);
+    (b.participants||[]).forEach(function(id){
+      var x=ens(id);
+      if(b.status==='void'){x.rows.push({b:b,stake:sh.stake[id],pay:null,net:null,v:true});return}
+      x.bets++;
+      if(b.status==='open'){x.open++;x.atRisk+=sh.stake[id];x.rows.push({b:b,stake:sh.stake[id],pay:null,net:null})}
+      else{
+        x.staked+=sh.stake[id];x.net+=sh.net[id];if(b.kind==='personal')x.netP+=sh.net[id];else x.netG+=sh.net[id];
+        if(b.status==='won')x.won++;else x.lost++;
+        x.rows.push({b:b,stake:sh.stake[id],pay:sh.pay[id],net:sh.net[id],bal:x.net});
+      }
+    });
+  });
+  return st;
+}
+function groupTotals(){
+  var t={net:0,staked:0,won:0,lost:0,openStake:0,open:0};
+  S.bets.forEach(function(b){
+    if(b.kind==='personal')return;
+    if(b.status==='won'||b.status==='lost'){t.staked+=b.stakeC||0;t.net+=(b.status==='won'?(b.payoutC||0):0)-(b.stakeC||0);if(b.status==='won')t.won++;else t.lost++}
+    else if(b.status==='open'){t.openStake+=b.stakeC||0;t.open++}
+  });
+  return t;
+}
+
+/* ---------- views ---------- */
+var COLORS=['#ff5e5b','#10bfae','#f5a300','#4f6bff','#9b59ff','#ff8a3d','#35b34a','#6b7f8c'];
+function rankedList(st){return S.members.slice().sort(function(a,b){var d=st[b.id].net-st[a.id].net;return d||(a.order||0)-(b.order||0)})}
+function podiumView(){
+  var st=stats(),list=rankedList(st);
+  var h='<div class="sh-row"><h2 class="sh">The standings</h2><span class="sub">Tap a card for the full audit</span></div><div class="podium">';
+  list.forEach(function(m,i){
+    var x=st[m.id],roi=x.staked?(x.net/x.staked*100):null,lead=(i===0&&x.net>0);
+    h+='<button type="button" class="glass pl'+(lead?' first':'')+(m.active===false?' off':'')+'" data-act="audit" data-id="'+esc(m.id)+'">'+
+      (lead?'<span class="lead">LEADER</span>':'')+'<span class="rk">'+(i+1)+'</span>'+
+      '<div class="pl-top"><span class="avwrap">'+avatar(m.id,44)+(S.canWrite?'<span class="camb" role="button" tabindex="0" data-act="card-photo" data-id="'+esc(m.id)+'" title="'+(m.photo?'Change':'Add')+' photo for '+esc(m.name)+'" aria-label="'+(m.photo?'Change':'Add')+' photo for '+esc(m.name)+'">'+(m.photo?'✎':'+')+'</span>':'')+'</span><div><div class="pl-name">'+esc(m.name)+'</div><div class="pl-sub">'+(m.active===false?'Retired from new bets':x.bets+' bet'+(x.bets===1?'':'s')+' in')+'</div></div></div>'+
+      '<div class="pl-net '+cls(x.net)+'">'+signed(x.net)+'</div>'+
+      '<div class="pl-row"><span>Record <b>'+x.won+'–'+x.lost+'</b></span><span>ROI <b>'+(roi==null?'—':(roi>0?'+':'')+roi.toFixed(1)+'%')+'</b></span><span>At risk <b>'+usd(x.atRisk)+'</b></span></div>'+
+    '</button>';
+  });
+  return h+'</div>';
+}
+function leaderboardView(){
+  var st=stats(),list=rankedList(st);
+  var mx=Math.max.apply(null,list.map(function(m){return Math.abs(st[m.id].net)}).concat([1]));
+  var h='<div class="sh-row"><h2 class="sh">Profit leaderboard</h2><span class="sub">Group and personal bets together, settled results only</span></div><div class="glass lb">';
+  list.forEach(function(m,i){
+    var x=st[m.id],w=Math.round(Math.abs(x.net)/mx*100);
+    h+='<div class="lb-row"><span class="lb-rk">'+(i+1)+'</span><span class="who">'+avatar(m.id,38)+'<b>'+esc(m.name)+'</b></span><div class="lb-bar"><i class="'+(x.net<0?'neg':'pos')+'" style="width:'+(x.net?Math.max(w,2):0)+'%"></i></div><span class="lb-net '+cls(x.net)+'">'+signed(x.net)+'</span><span class="lb-sub">Group '+signed(x.netG)+' \u00b7 Personal '+signed(x.netP)+' \u00b7 Record '+x.won+'\u2013'+x.lost+'</span></div>';
+  });
+  return h+'</div>';
+}
+function niceStep(range){
+  var raw=range/4,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),ks=[1,2,2.5,5,10],i;
+  for(i=0;i<ks.length;i++)if(ks[i]*mag>=raw)return ks[i]*mag;
+  return 10*mag;
+}
+function chartSVG(list){
+  var settled=S.bets.filter(function(b){return b.status==='won'||b.status==='lost'}).sort(chrono);
+  if(!settled.length)return '<div class="empty" style="padding:22px 6px">The line starts with the first result. Settle a bet and everyone\'s running net shows up here.</div>';
+  var dates=[],seen={};settled.forEach(function(b){if(!seen[b.date]){seen[b.date]=1;dates.push(b.date)}});
+  var cum={},run={};list.forEach(function(m){cum[m.id]=[0];run[m.id]=0});
+  dates.forEach(function(d){
+    settled.filter(function(b){return b.date===d}).forEach(function(b){
+      var sh=shares(b);(b.participants||[]).forEach(function(id){if(run[id]!==undefined)run[id]+=sh.net[id]});
+    });
+    list.forEach(function(m){cum[m.id].push(run[m.id])});
+  });
+  var all=[0];list.forEach(function(m){all=all.concat(cum[m.id])});
+  var mn=Math.min.apply(null,all)/100,mx=Math.max.apply(null,all)/100;
+  var step=niceStep((mx-mn)||10),lo=Math.floor(mn/step)*step,hi=Math.ceil(mx/step)*step;if(hi===lo)hi=lo+step;
+  var W=520,H=280,pl=54,pr=74,pt=12,pb=30,n=dates.length;
+  function X(i){return pl+(n?i/n:0)*(W-pl-pr)}
+  function Y(v){return pt+(hi-v)/(hi-lo)*(H-pt-pb)}
+  var s='<div class="legend">'+list.map(function(m,i){return '<span><i style="background:'+COLORS[i%COLORS.length]+'"></i>'+esc(m.name)+'</span>'}).join('')+'</div>';
+  s+='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Cumulative net winnings per member by day">';
+  var v;for(v=lo;v<=hi+step/1000;v+=step){
+    s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="'+(Math.abs(v)<step/1000?'rgba(14,42,58,.45)':'rgba(14,42,58,.1)')+'"/>';
+    s+='<text x="'+(pl-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+(v<0?'−':'')+'$'+Math.abs(Math.round(v*100)/100).toLocaleString('en-US')+'</text>';
+  }
+  var every=Math.max(1,Math.ceil((n+1)/4)),i;
+  for(i=0;i<=n;i++)if(i%every===0||i===n)s+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle">'+(i===0?'Start':dayShort(dates[i-1]))+'</text>';
+  var ends=[];
+  list.forEach(function(m,k){
+    var col=COLORS[k%COLORS.length],pts=cum[m.id].map(function(c,i){return X(i)+','+Y(c/100)}).join(' ');
+    s+='<polyline fill="none" stroke="'+col+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="'+pts+'"/>';
+    var last=cum[m.id][n];s+='<circle cx="'+X(n)+'" cy="'+Y(last/100)+'" r="4" fill="'+col+'"/>';
+    ends.push({m:m,y:Y(last/100),col:col});
+  });
+  ends.sort(function(a,b){return a.y-b.y});
+  for(var j=1;j<ends.length;j++)if(ends[j].y-ends[j-1].y<14)ends[j].y=ends[j-1].y+14;
+  ends.forEach(function(e){s+='<text x="'+(X(n)+9)+'" y="'+(e.y+4)+'" style="fill:'+e.col+'">'+esc(e.m.name)+'</text>'});
+  return s+'</svg>';
+}
+function sideView(){
+  var t=groupTotals(),dec=t.won+t.lost,st=stats(),list=rankedList(st);
+  var h='<div class="tiles">'+
+    '<div class="glass tile hot"><div class="k">Group net</div><div class="v">'+signed(t.net)+'</div><div class="s">'+dec+' settled bet'+(dec===1?'':'s')+'</div></div>'+
+    '<div class="glass tile"><div class="k">In play now</div><div class="v">'+usd(t.openStake)+'</div><div class="s">'+t.open+' open bet'+(t.open===1?'':'s')+'</div></div>'+
+    '<div class="glass tile"><div class="k">Total staked</div><div class="v">'+usd(t.staked)+'</div><div class="s">settled only</div></div>'+
+    '<div class="glass tile"><div class="k">Hit rate</div><div class="v">'+(dec?Math.round(t.won/dec*100)+'%':'—')+'</div><div class="s">'+t.won+' won · '+t.lost+' lost</div></div>'+
+  '</div>';
+  h+='<div class="glass panelx chart"><h3>Net over time</h3>'+chartSVG(list)+'</div>';
+  var recent=S.log.slice(0,5);
+  h+='<div class="glass panelx"><h3>Latest moves</h3>'+(recent.length?'<div class="mini">'+recent.map(function(l){return '<div><span class="mono">'+esc(tstamp(l.ts))+'</span><span>'+esc(l.text)+'</span></div>'}).join('')+'</div>':'<div class="sub">Nothing yet.</div>')+'</div>';
+  return h;
+}
+function betHTML(b){
+  var sh=shares(b),ids=b.participants||[],stack=ids.map(function(i){return avatar(i,26)}).join('');
+  var priceTxt=b.priceC?(' @ '+b.priceC+'¢'):'';
+  var per=ids.length?Math.floor((b.stakeC||0)/ids.length):0;
+  var h='<article class="bet '+esc(b.status)+'"><div><div class="b-top"><span class="pill '+esc(b.status)+'">'+esc(b.status)+'</span>'+(b.kind==='personal'?'<span class="pill kind">Personal</span>':'')+'<h4>'+esc(b.market)+'</h4></div>'+
+    '<div class="b-meta"><span><b>'+esc(b.side)+'</b>'+esc(priceTxt)+'</span><span>Stake '+usd(b.stakeC||0)+'</span><span>Placed by '+esc(nameOf(b.placedBy))+'</span><span class="mono">'+esc(tstamp(b.createdAt||0))+'</span></div>'+
+    '<div class="b-in"><span class="stack">'+stack+'</span><span>'+(b.kind==='personal'?'Personal bet for '+esc(ids.map(nameOf).join(', ')):ids.length+' in: '+esc(ids.map(nameOf).join(', ')))+'</span></div>'+
+    (b.note?'<div class="b-note">'+esc(b.note)+'</div>':'')+
+    (b.status==='void'&&b.voidReason?'<div class="b-note">Voided: '+esc(b.voidReason)+'</div>':'')+'</div>';
+  if(b.status==='won')h+='<span class="stampw">WINNER</span>';
+  h+='<div class="b-nums">';
+  if(b.status==='won'||b.status==='lost'){
+    var net=(b.status==='won'?(b.payoutC||0):0)-(b.stakeC||0);
+    h+='<div class="big '+cls(net)+'">'+signed(net)+'</div><div class="sm">Payout '+usd(b.status==='won'?(b.payoutC||0):0)+'</div><div class="heads">'+
+      ids.map(function(i){return '<span class="head">'+esc(nameOf(i))+' <b class="'+cls(sh.net[i])+'">'+signed(sh.net[i])+'</b></span>'}).join('')+'</div>';
+  }else if(b.status==='open'){
+    h+='<div class="big">'+usd(b.stakeC||0)+'</div><div class="sm">at risk · about '+usd(per)+' each</div>'+(b.projC?'<div class="sm">pays '+usd(b.projC)+' if it hits</div>':'');
+  }else{h+='<div class="sm">No effect on anyone\'s balance</div>'}
+  h+='</div>';
+  if(S.canWrite){
+    h+='<div class="acts">';
+    if(b.status==='won')h+='<button class="btn sm gold" type="button" data-act="replay" data-id="'+esc(b.id)+'">Replay the win</button>';
+    if(b.status==='open')h+='<button class="btn sm gold" type="button" data-act="settle" data-id="'+esc(b.id)+'">Settle</button><button class="btn sm danger" type="button" data-act="void" data-id="'+esc(b.id)+'">Void</button>';
+    else{
+      if(b.status!=='void')h+='<button class="btn sm" type="button" data-act="settle" data-id="'+esc(b.id)+'">Correct result</button>';
+      h+='<button class="btn sm" type="button" data-act="reopen" data-id="'+esc(b.id)+'">Reopen</button>';
+      if(b.status!=='void')h+='<button class="btn sm danger" type="button" data-act="void" data-id="'+esc(b.id)+'">Void</button>';
+    }
+    if(canModify(b)){
+      if(b.status!=='void')h+='<button class="btn sm" type="button" data-act="edit-bet" data-id="'+esc(b.id)+'">Edit</button>';
+      h+='<button class="btn sm danger" type="button" data-act="del-bet" data-id="'+esc(b.id)+'">Delete</button>';
+    }
+    h+='</div>';
+  }
+  return h+'</article>';
+}
+function feedView(){
+  var head='<div class="sh-row"><h2 class="sh">The board</h2>'+(S.canWrite?'<button class="btn gold" type="button" data-act="new-bet">Place a bet</button>':'')+'</div>';
+  if(!S.bets.length)return head+'<div class="glass empty"><h3>The board is empty</h3>Nobody has placed a bet yet. Fortune favors the first mover.</div>';
+  var by={},ds=[];S.bets.forEach(function(b){if(!by[b.date]){by[b.date]=[];ds.push(b.date)}by[b.date].push(b)});
+  ds.sort().reverse();
+  return head+ds.map(function(d){
+    var bs=by[d].slice().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)});
+    var net=0,stake=0,open=0,done=0;
+    bs.forEach(function(b){if(b.status==='void')return;stake+=b.stakeC||0;if(b.status==='open')open++;else{done++;net+=(b.status==='won'?(b.payoutC||0):0)-(b.stakeC||0)}});
+    return '<section class="day"><div class="day-h"><h3>'+esc(dayLabel(d))+'</h3><div class="meta">'+bs.length+' bet'+(bs.length===1?'':'s')+' · '+usd(stake)+' staked'+(done?' · day net <b class="'+cls(net)+'">'+signed(net)+'</b>':'')+(open?' · '+open+' open':'')+'</div></div>'+bs.map(betHTML).join('')+'</section>';
+  }).join('');
+}
+function auditView(){
+  var opts='<option value="">Everyone</option>'+S.members.map(function(m){return '<option value="'+esc(m.id)+'"'+(S.logFilter===m.id?' selected':'')+'>'+esc(m.name)+'</option>'}).join('');
+  var rows=S.log.filter(function(l){return !S.logFilter||l.actor===S.logFilter});
+  var h='<div class="sh-row"><h2 class="sh">Audit log</h2><div class="f" style="margin:0"><label for="lf" class="l">Show actions by</label><select id="lf" class="sel">'+opts+'</select></div></div>';
+  if(!rows.length)return h+'<div class="glass empty">No activity yet.</div>';
+  h+='<div class="glass scroll"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>What happened</th></tr></thead><tbody>'+
+    rows.map(function(l){return '<tr><td class="mono" style="white-space:nowrap">'+esc(tstamp(l.ts))+'</td><td><span class="who">'+avatar(l.actor,24)+esc(nameOf(l.actor))+'</span></td><td>'+esc(l.text)+'</td></tr>'}).join('')+'</tbody></table></div>';
+  return h;
+}
+
+/* ---------- render ---------- */
+function fillActor(){
+  var sel=$('#actor'),act=S.members.filter(function(m){return m.active!==false});
+  var sig=act.map(function(m){return m.id+m.name}).join('|');
+  if(sel.dataset.sig!==sig){
+    sel.innerHTML='<option value="">Who are you?</option>'+act.map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>'}).join('')+'<option value="__new__">+ Add new player...</option>';
+    sel.dataset.sig=sig;
+  }
+  sel.value=(S.actor&&member(S.actor))?S.actor:'';
+}
+function render(){
+  $('#viewonly').hidden=S.canWrite;
+  $('#newbet').style.display=S.canWrite?'':'none';
+  $('#bgctl').style.display=S.canWrite?'':'none';
+  fillActor();
+  var nd=$('#nudge'),me=S.actor&&member(S.actor);
+  if(S.canWrite&&me&&!me.photo&&S.gotM){nd.hidden=false;nd.innerHTML='<span><b>'+esc(me.name)+'</b>, your card is still showing initials. Add your photo so everyone sees you in the audit.</span><button class="btn sm gold" type="button" data-act="card-photo" data-id="'+esc(me.id)+'">Add my photo</button>'}
+  else if(S.canWrite&&S.gotM&&!me){nd.hidden=false;nd.innerHTML='<span>Pick your name in <b>Who are you?</b> (top right) so your bets and changes show up under you in the audit log.</span>'}
+  else{nd.hidden=true;nd.innerHTML=''}
+  if(!S.gotM)return;
+  $('#standings').innerHTML=podiumView();
+  $('#leaderboard').innerHTML=leaderboardView();
+  $('#feed').innerHTML=feedView();
+  $('#side').innerHTML=sideView();
+  var sel=document.activeElement;
+  if(!(sel&&sel.id==='lf'))$('#audit').innerHTML=auditView();
+  if(S.modal&&S.modal.type==='audit')renderAudit();
+}
+var raf=null;function sched(){if(raf)return;raf=requestAnimationFrame(function(){raf=null;render()})}
+
+/* ---------- modal ---------- */
+function openModal(type,id,html,wide){
+  S.modal={type:type,id:id};
+  var sh=$('#sheet');sh.className='sheet'+(wide?' wide':'');
+  sh.innerHTML='<button class="x" type="button" data-act="close" aria-label="Close">&times;</button>'+html;
+  $('#modal').classList.add('on');
+  var f=sh.querySelector('input[type=text],input[type=number],select');if(f&&type!=='audit')f.focus();
+}
+function closeModal(){S.modal=null;$('#modal').classList.remove('on');$('#sheet').innerHTML=''}
+var tt=null;
+function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('on')},3600)}
+function guard(noActor){
+  if(!S.db){toast('The ledger is not connected yet.');return false}
+  if(!S.canWrite){toast('View only. Ask the owner to share this page with you as a Contributor.');return false}
+  if(!noActor&&(!S.actor||!member(S.actor))){toast('Pick who you are (top right) first so the log shows your name.');$('#actor').focus();return false}
+  return true;
+}
+function addLog(type,text,betId){return S.db.collection('log').add({ts:Date.now(),actor:S.actor||'',type:type,text:text,betId:betId||null})}
+function fail(e){toast('That did not save: '+((e&&e.message)||'try again')+'.')}
+
+/* ---------- add bet ---------- */
+function canModify(b){return !!(S.canWrite&&(S.isOwner||(S.actor&&(b.createdBy===S.actor||b.settledBy===S.actor))))}
+function diffBet(o,n){
+  var d=[];
+  function add(l,a,b){if(a!==b)d.push(l+': '+a+' \u2192 '+b)}
+  add('bet',o.market,n.market);add('day',o.date,n.date);add('side',o.side,n.side);
+  add('stake',usd(o.stakeC||0),usd(n.stakeC||0));add('price',(o.priceC||0)+'\u00a2',(n.priceC||0)+'\u00a2');
+  add('placed by',nameOf(o.placedBy),nameOf(n.placedBy));
+  add('type',o.kind==='personal'?'personal':'group',n.kind==='personal'?'personal':'group');
+  add('in',(o.participants||[]).map(nameOf).join('/'),(n.participants||[]).map(nameOf).join('/'));
+  add('result',String(o.status).toUpperCase(),String(n.status).toUpperCase());
+  add('payout',usd(o.payoutC||0),usd(n.payoutC||0));
+  add('note',o.note||'-',n.note||'-');
+  return d;
+}
+function openBet(editId){
+  if(!guard())return;
+  var eb=editId?betById(editId):null;
+  if(editId&&(!eb||!canModify(eb))){toast('Only the person who logged this bet can edit it.');return}
+  var act=S.members.filter(function(m){return m.active!==false||(eb&&((eb.participants||[]).indexOf(m.id)>-1||eb.placedBy===m.id))});
+  var h='<h2>'+(eb?'Edit bet':'Place a bet')+'</h2><form id="betForm" autocomplete="off"'+(eb?' data-edit="'+esc(eb.id)+'"':'')+'>'+
+    '<div class="row2"><div class="f"><label for="bDate">Day</label><input type="date" id="bDate" required value="'+todayStr()+'"></div>'+
+    '<div class="f"><label for="bBy">Placed by</label><select id="bBy">'+act.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===S.actor?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select></div></div>'+
+    '<div class="f"><span class="l">Type</span><div class="seg"><label><input type="radio" name="bKind" value="group" checked><span>Group bet \u00b7 split equally</span></label><label><input type="radio" name="bKind" value="personal"><span>Personal bet \u00b7 just me</span></label></div></div>'+
+    '<div class="f"><label for="bMarket">The bet</label><input type="text" id="bMarket" required maxlength="160" placeholder="Market or event, e.g. Chiefs to cover -3.5"></div>'+
+    '<div class="f"><span class="l">Side</span><div class="seg"><label><input type="radio" name="bSide" value="Yes" checked><span>Yes</span></label><label><input type="radio" name="bSide" value="No"><span>No</span></label></div></div>'+
+    '<div class="row2"><div class="f"><label for="bStake">Total stake ($)</label><input type="number" id="bStake" required min="0.01" step="0.01" inputmode="decimal" placeholder="100.00"></div>'+
+    '<div class="f"><label for="bPrice">Price (¢, optional)</label><input type="number" id="bPrice" min="1" max="99" step="1" inputmode="numeric" placeholder="62"></div></div>'+
+    '<div class="f"><span class="l">Result</span><div class="seg"><label><input type="radio" name="bStat" value="open" checked><span>Still open</span></label><label><input type="radio" name="bStat" value="won"><span>Won</span></label><label><input type="radio" name="bStat" value="lost"><span>Lost</span></label></div></div>'+
+    '<div class="f" id="bPayWrap" style="display:none"><label for="bPay">Total payout received ($)</label><input type="number" id="bPay" min="0" step="0.01" inputmode="decimal" placeholder="What Kalshi paid out, after fees"></div>'+
+    '<div class="f" id="bInWrap"><span class="l">Who is in on this bet</span><div class="seg" id="bIn">'+act.map(function(m){return '<label class="chip"><input type="checkbox" value="'+esc(m.id)+'" checked><span>'+avatar(m.id,22)+esc(m.name)+'</span></label>'}).join('')+'</div></div>'+
+    '<div class="f"><label for="bNote">Note (optional)</label><input type="text" id="bNote" maxlength="200" placeholder="Anything worth remembering"></div>'+
+    '<div class="preview" id="bPrev"></div>'+
+    '<div class="acts-row"><button class="btn ghost" type="button" data-act="close">Cancel</button><button class="btn gold" type="submit">'+(eb?'Save changes':'Lock it in')+'</button></div></form>';
+  openModal('bet',null,h);
+  if(eb){
+    var q1=function(n,v){var e=document.querySelector('input[name='+n+'][value="'+v+'"]');if(e)e.checked=true};
+    $('#bDate').value=eb.date;$('#bBy').value=eb.placedBy;q1('bKind',eb.kind==='personal'?'personal':'group');
+    $('#bMarket').value=eb.market;q1('bSide',eb.side);
+    $('#bStake').value=((eb.stakeC||0)/100).toFixed(2);$('#bPrice').value=eb.priceC||'';
+    q1('bStat',eb.status);$('#bPay').value=eb.status==='won'?((eb.payoutC||0)/100).toFixed(2):'';
+    [].slice.call(document.querySelectorAll('#bIn input')).forEach(function(i){i.checked=(eb.participants||[]).indexOf(i.value)>-1});
+    $('#bNote').value=eb.note||'';
+  }
+  betPreview();
+}
+function readBetForm(){
+  var q=function(n){var e=document.querySelector('input[name='+n+']:checked');return e?e.value:''};
+  var stake=Math.round(parseFloat($('#bStake').value||'0')*100);
+  var price=parseInt($('#bPrice').value||'0',10)||0;
+  var by=$('#bBy').value,kind=q('bKind')||'group',stat=q('bStat')||'open';
+  var pay=Math.round(parseFloat($('#bPay').value||'0')*100)||0;
+  var ids=kind==='personal'?(by?[by]:[]):[].slice.call(document.querySelectorAll('#bIn input:checked')).map(function(i){return i.value});
+  return {stake:isFinite(stake)?stake:0,price:price,ids:ids,kind:kind,stat:stat,pay:pay,by:by};
+}
+function betPreview(){
+  var el=$('#bPrev');if(!el)return;
+  var f=readBetForm(),n=f.ids.length,t;
+  $('#bInWrap').style.display=f.kind==='personal'?'none':'';
+  $('#bPayWrap').style.display=f.stat==='won'?'':'none';
+  if(!n){el.innerHTML='Pick at least one person to share this bet.';return}
+  if(!f.stake){el.innerHTML='Enter the stake to see the split.';return}
+  if(f.kind==='personal')t='<b>Personal bet</b> for <b>'+esc(nameOf(f.by))+'</b>. Nobody else shares it. Stake <b>'+usd(f.stake)+'</b>.';
+  else{var each=split(f.stake,f.ids,0),mx=Math.max.apply(null,f.ids.map(function(i){return each[i]})),fl=Math.floor(f.stake/n);t='<b>'+n+' in</b> \u00b7 each puts up <b>'+usd(fl)+(mx!==fl?' (some '+usd(mx)+')':'')+'</b>'}
+  if(f.stat==='open'&&f.price>0&&f.price<100){var proj=Math.round(f.stake*100/f.price);t+='<br>If it hits it pays about <b>'+usd(proj)+'</b>, roughly <b>'+signed(Math.round((proj-f.stake)/n))+'</b> net each.'}
+  if(f.stat==='won')t+='<br>Result: <b class="'+cls(f.pay-f.stake)+'">'+signed(f.pay-f.stake)+'</b> total, about <b>'+signed(Math.round((f.pay-f.stake)/n))+'</b> each.';
+  if(f.stat==='lost')t+='<br>Result: <b class="neg">'+signed(-f.stake)+'</b> total, about <b>'+signed(-Math.round(f.stake/n))+'</b> each.';
+  el.innerHTML=t;
+}
+async function submitBet(){
+  if(!guard())return;
+  var f=readBetForm(),market=$('#bMarket').value.trim();
+  if(!market||!f.stake||!f.ids.length){toast('Add the bet, the stake, and at least one person.');return}
+  if(f.stat==='won'&&!(f.pay>0)){toast('Enter the payout you received.');return}
+  var side=document.querySelector('input[name=bSide]:checked').value,by=f.by,now=Date.now();
+  var order=S.members.map(function(m){return m.id}),ids=order.filter(function(i){return f.ids.indexOf(i)>-1});
+  var editId=$('#betForm').dataset.edit;
+  if(editId){
+    var o=betById(editId);if(!o||!canModify(o)){toast('Only the person who logged this bet can edit it.');return}
+    var nd={date:$('#bDate').value||todayStr(),market:market,side:side,stakeC:f.stake,priceC:f.price||0,projC:f.price?Math.round(f.stake*100/f.price):0,placedBy:by,participants:ids,kind:f.kind,status:f.stat,payoutC:f.stat==='won'?f.pay:0,note:$('#bNote').value.trim()};
+    var changes=diffBet(o,nd);
+    if(!changes.length){closeModal();toast('No changes to save.');return}
+    var upd=Object.assign({},nd);
+    if(nd.status!=='open'&&(nd.status!==o.status||nd.payoutC!==(o.payoutC||0))){upd.settledAt=now;upd.settledBy=S.actor}
+    var eb2=document.querySelector('#betForm button[type=submit]');eb2.disabled=true;
+    try{
+      await S.db.doc('bets/'+editId).update(upd);
+      await addLog('edit',nameOf(S.actor)+' edited "'+o.market+'" \u2014 '+changes.join('; ')+'.',editId);
+      closeModal();toast('Changes saved and logged.');
+    }catch(e){eb2.disabled=false;fail(e)}
+    return;
+  }
+  var doc={date:$('#bDate').value||todayStr(),market:market,side:side,stakeC:f.stake,priceC:f.price||0,projC:f.price?Math.round(f.stake*100/f.price):0,placedBy:by,participants:ids,kind:f.kind,status:f.stat,payoutC:f.stat==='won'?f.pay:0,note:$('#bNote').value.trim(),createdAt:now,createdBy:S.actor};
+  if(f.stat!=='open'){doc.settledAt=now;doc.settledBy=S.actor}
+  var btn=document.querySelector('#betForm button[type=submit]');btn.disabled=true;
+  var what=f.kind==='personal'?'personal bet':'group bet';
+  try{
+    var ref=await S.db.collection('bets').add(doc);
+    await addLog('bet',nameOf(by)+(f.stat==='open'?' placed a '+what+' of ':' logged a '+f.stat.toUpperCase()+' '+what+' of ')+usd(f.stake)+' on "'+market+'" ('+side+(f.price?' @ '+f.price+'\u00a2':'')+')'+(f.stat==='won'?'. Payout '+usd(f.pay):'')+(f.kind==='group'?'. In: '+ids.map(nameOf).join(', '):'')+'. Logged by '+nameOf(S.actor)+'.',ref.id);
+    closeModal();toast(f.kind==='personal'?'Personal bet saved.':'Locked in. '+ids.length+' share it equally.');
+  }catch(e){btn.disabled=false;fail(e)}
+}
+
+/* ---------- delete ---------- */
+function openDelete(id){
+  if(!guard())return;var b=betById(id);
+  if(!b||!canModify(b)){toast('Only the person who logged this bet can delete it.');return}
+  openModal('del',id,'<h2>Delete this bet?</h2><p style="margin:-8px 0 14px;color:var(--mute)"><b>'+esc(b.market)+'</b> \u00b7 '+esc(b.side)+' \u00b7 stake '+usd(b.stakeC||0)+' \u00b7 '+esc(b.status)+'</p><p style="color:var(--mute);font-size:13px">It disappears from the board and the standings. The audit log keeps a permanent record of what was deleted and by whom.</p>'+
+   '<form id="delForm" data-id="'+esc(id)+'" autocomplete="off"><div class="f"><label for="dWhy">Reason (optional)</label><input type="text" id="dWhy" maxlength="200" placeholder="e.g. Entered by mistake"></div><div class="acts-row"><button class="btn ghost" type="button" data-act="close">Keep it</button><button class="btn gold" type="submit">Delete bet</button></div></form>');
+}
+async function submitDelete(){
+  if(!guard())return;
+  var form=$('#delForm'),b=betById(form.dataset.id),why=$('#dWhy').value.trim();
+  if(!b||!canModify(b)){toast('Only the person who logged this bet can delete it.');return}
+  var snap='"'+b.market+'" ('+b.side+(b.priceC?' @ '+b.priceC+'\u00a2':'')+', stake '+usd(b.stakeC||0)+', '+String(b.status).toUpperCase()+(b.status==='won'?', payout '+usd(b.payoutC||0):'')+', '+(b.kind==='personal'?'personal for ':'in: ')+(b.participants||[]).map(nameOf).join(', ')+', day '+b.date+')';
+  try{
+    await S.db.doc('bets/'+b.id).delete();
+    await addLog('delete',nameOf(S.actor)+' deleted '+snap+(why?'. Reason: '+why:'')+'.',b.id);
+    closeModal();toast('Deleted. The audit log keeps the record.');
+  }catch(e){fail(e)}
+}
+
+/* ---------- settle / void / reopen ---------- */
+function betById(id){for(var i=0;i<S.bets.length;i++)if(S.bets[i].id===id)return S.bets[i];return null}
+function openSettle(id){
+  if(!guard())return;var b=betById(id);if(!b)return;
+  var won=b.status==='won',def=won?b.payoutC:(b.projC||0);
+  var h='<h2>'+(b.status==='open'?'Settle the bet':'Correct the result')+'</h2><p style="margin:-8px 0 18px;color:var(--mute)">'+esc(b.market)+' · stake '+usd(b.stakeC)+' · '+(b.participants||[]).length+' in</p>'+
+    '<form id="settleForm" data-id="'+esc(id)+'" autocomplete="off"><div class="f"><span class="l">Result</span><div class="seg"><label><input type="radio" name="sRes" value="won"'+(b.status!=='lost'?' checked':'')+'><span>Won</span></label><label><input type="radio" name="sRes" value="lost"'+(b.status==='lost'?' checked':'')+'><span>Lost</span></label></div></div>'+
+    '<div class="f" id="sPayWrap"><label for="sPay">Total payout received ($)</label><input type="number" id="sPay" min="0" step="0.01" inputmode="decimal" value="'+(def?(def/100).toFixed(2):'')+'" placeholder="Include Kalshi fees already taken out"></div>'+
+    '<div class="preview" id="sPrev"></div><div class="acts-row"><button class="btn ghost" type="button" data-act="close">Cancel</button><button class="btn gold" type="submit">Post result</button></div></form>';
+  openModal('settle',id,h);settlePreview();
+}
+function settlePreview(){
+  var form=$('#settleForm');if(!form)return;var b=betById(form.dataset.id);if(!b)return;
+  var res=document.querySelector('input[name=sRes]:checked').value;
+  $('#sPayWrap').style.display=res==='won'?'':'none';
+  var pay=res==='won'?Math.round(parseFloat($('#sPay').value||'0')*100):0;
+  var tmp=Object.assign({},b,{status:res,payoutC:pay}),sh=shares(tmp);
+  $('#sPrev').innerHTML='Group result <b class="'+cls(pay-b.stakeC)+'">'+signed(pay-b.stakeC)+'</b><br>'+(b.participants||[]).map(function(i){return esc(nameOf(i))+' <b class="'+cls(sh.net[i])+'">'+signed(sh.net[i])+'</b>'}).join(' · ');
+}
+async function submitSettle(){
+  if(!guard())return;
+  var form=$('#settleForm'),b=betById(form.dataset.id);if(!b)return;
+  var res=document.querySelector('input[name=sRes]:checked').value,pay=res==='won'?Math.round(parseFloat($('#sPay').value||'0')*100):0;
+  if(res==='won'&&!(pay>0)){toast('Enter the payout you received.');return}
+  var was=b.status;
+  try{
+    await S.db.doc('bets/'+b.id).update({status:res,payoutC:pay,settledAt:Date.now(),settledBy:S.actor});
+    var net=pay-b.stakeC,after=shares(Object.assign({},b,{status:res,payoutC:pay}));
+    await addLog('settle',nameOf(S.actor)+(was==='open'?' settled':' corrected')+' "'+b.market+'" as '+res.toUpperCase()+(was!=='open'?' (was '+was.toUpperCase()+')':'')+'. Payout '+usd(pay)+', group net '+signed(net)+'. Per head: '+(b.participants||[]).map(function(i){return nameOf(i)+' '+signed(after.net[i])}).join(', ')+'.',b.id);
+    closeModal();toast('Result posted.');
+  }catch(e){fail(e)}
+}
+function openVoid(id){
+  if(!guard())return;var b=betById(id);if(!b)return;
+  openModal('void',id,'<h2>Void this bet</h2><p style="margin:-8px 0 18px;color:var(--mute)">'+esc(b.market)+'. A voided bet stays on record but moves no money. Give a reason so everyone can see why.</p>'+
+   '<form id="voidForm" data-id="'+esc(id)+'" autocomplete="off"><div class="f"><label for="vWhy">Reason</label><input type="text" id="vWhy" required maxlength="200" placeholder="e.g. Market cancelled, refunded by Kalshi"></div><div class="acts-row"><button class="btn ghost" type="button" data-act="close">Keep it</button><button class="btn gold" type="submit">Void bet</button></div></form>');
+}
+async function submitVoid(){
+  if(!guard())return;
+  var form=$('#voidForm'),b=betById(form.dataset.id),why=$('#vWhy').value.trim();if(!b||!why)return;
+  try{
+    await S.db.doc('bets/'+b.id).update({status:'void',voidReason:why,settledAt:Date.now(),settledBy:S.actor});
+    await addLog('void',nameOf(S.actor)+' voided "'+b.market+'" ('+usd(b.stakeC)+'). Reason: '+why+'.',b.id);
+    closeModal();toast('Voided and logged.');
+  }catch(e){fail(e)}
+}
+async function reopen(id){
+  if(!guard())return;var b=betById(id);if(!b)return;
+  try{
+    await S.db.doc('bets/'+b.id).update({status:'open',payoutC:0,settledAt:Date.now(),settledBy:S.actor});
+    await addLog('reopen',nameOf(S.actor)+' reopened "'+b.market+'" (was '+b.status.toUpperCase()+').',b.id);
+    toast('Reopened.');
+  }catch(e){fail(e)}
+}
+
+/* ---------- members + photos ---------- */
+function readPhoto(file){
+  return new Promise(function(res,rej){
+    if(!file||!/^image\//.test(file.type)){rej(new Error('Choose an image file'));return}
+    var url=URL.createObjectURL(file),img=new Image();
+    img.onload=function(){
+      var s=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=320;
+      c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,320,320);
+      URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.84));
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('That image could not be read'))};
+    img.src=url;
+  });
+}
+var pendingPhoto=null,photoFor=null,selectNew=false;
+function openAddMember(fromDrop){
+  if(!guard(true))return;pendingPhoto=null;selectNew=fromDrop===true;
+  openModal('member',null,'<h2>Add a member</h2><form id="memForm" autocomplete="off"><div class="f"><label for="mName">Name</label><input type="text" id="mName" required maxlength="30" placeholder="First name"></div>'+
+    '<div class="f"><span class="l">Photo (optional)</span><div style="display:flex;align-items:center;gap:14px"><span id="mPrev"><span class="av ini" style="--s:64px">?</span></span><button class="btn sm" type="button" data-act="pick-new-photo">Choose a photo</button><input type="file" id="mFile" accept="image/*" hidden></div></div>'+
+    '<div class="acts-row"><button class="btn ghost" type="button" data-act="close">Cancel</button><button class="btn gold" type="submit">Add to the club</button></div></form>');
+}
+async function submitMember(){
+  if(!guard(true))return;
+  var name=$('#mName').value.trim();if(!name)return;
+  if(S.members.some(function(m){return m.name.toLowerCase()===name.toLowerCase()})){toast(name+' is already in.');return}
+  var base=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member',id=base,k=2;
+  while(member(id)){id=base+'-'+k++}
+  var doc={name:name,active:true,order:S.members.length,createdAt:Date.now()};
+  if(pendingPhoto)doc.photo=pendingPhoto;
+  try{
+    await S.db.doc('members/'+id).set(doc);
+    if(selectNew){S.actor=id;try{localStorage.setItem('syn.actor',id)}catch(e){}}
+    await addLog('member',selectNew?name+' joined the club.':(member(S.actor)?nameOf(S.actor):'Someone')+' added '+name+' to the club.',null);
+    closeModal();toast(name+' is in.');
+  }catch(e){fail(e)}
+}
+async function changePhoto(file,id){
+  if(!guard())return;id=id||(S.modal&&S.modal.id);if(!id)return;
+  try{
+    var p=await readPhoto(file);
+    await S.db.doc('members/'+id).update({photo:p});
+    await addLog('photo',nameOf(S.actor)+' updated the photo for '+nameOf(id)+'.',null);
+    toast('Photo updated.');
+  }catch(e){fail(e)}
+}
+async function toggleActive(id){
+  if(!guard())return;var m=member(id);if(!m)return;var on=m.active===false;
+  try{
+    await S.db.doc('members/'+id).update({active:on});
+    await addLog('member',nameOf(S.actor)+(on?' reactivated ':' retired ')+m.name+(on?'.':' from new bets. Past results stay.'),null);
+  }catch(e){fail(e)}
+}
+
+/* ---------- audit modal ---------- */
+function openAudit(id){
+  if(!member(id))return;
+  openModal('audit',id,'',true);renderAudit();
+}
+function renderAudit(){
+  var m=member(S.modal.id);if(!m)return;
+  var x=stats()[m.id],roi=x.staked?(x.net/x.staked*100):null;
+  var rows=x.rows.slice().reverse();
+  var tot={stake:0,pay:0,net:0};x.rows.forEach(function(r){if(!r.v&&r.net!==null){tot.stake+=r.stake;tot.pay+=r.pay;tot.net+=r.net}});
+  var mine=S.log.filter(function(l){return l.actor===m.id}).slice(0,12);
+  var h='<button class="x" type="button" data-act="close" aria-label="Close">&times;</button>'+
+   '<div class="a-head">'+avatar(m.id,120,'ring')+'<div><div class="eyebrow">Member audit</div><h2>'+esc(m.name)+'</h2>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(S.canWrite?'<button class="btn sm" type="button" data-act="pick-photo">'+(m.photo?'Change photo':'Add photo')+'</button><input type="file" id="photoIn" accept="image/*" hidden><button class="btn sm ghost" type="button" data-act="toggle-active" data-id="'+esc(m.id)+'">'+(m.active===false?'Reactivate':'Retire from new bets')+'</button>':'')+'</div></div></div>'+
+   '<div class="a-stats"><div><div class="k">Net winnings</div><div class="v '+cls(x.net)+'">'+signed(x.net)+'</div></div><div><div class="k">Staked (settled)</div><div class="v">'+usd(x.staked)+'</div></div><div><div class="k">Record</div><div class="v">'+x.won+'–'+x.lost+'</div></div><div><div class="k">ROI</div><div class="v">'+(roi==null?'—':(roi>0?'+':'')+roi.toFixed(1)+'%')+'</div></div><div><div class="k">At risk now</div><div class="v">'+usd(x.atRisk)+'</div></div></div>'+
+   '<div class="h3s">Ledger</div>';
+  if(!rows.length)h+='<div class="empty" style="padding:24px">'+esc(m.name)+' has not been in on a bet yet.</div>';
+  else h+='<div class="scroll"><table class="tbl"><thead><tr><th>Day</th><th>Bet</th><th>Status</th><th class="r">Stake share</th><th class="r">Payout share</th><th class="r">Net</th><th class="r">Balance</th></tr></thead><tbody>'+
+    rows.map(function(r){var b=r.b;return '<tr'+(r.v?' style="opacity:.55"':'')+'><td class="mono" style="white-space:nowrap">'+esc(dayShort(b.date))+'</td><td>'+esc(b.market)+'<div class="mc-sub">'+esc(b.side)+(b.priceC?' @ '+b.priceC+'¢':'')+' · by '+esc(nameOf(b.placedBy))+'</div></td><td><span class="pill '+esc(b.status)+'">'+esc(b.status)+'</span></td><td class="r num">'+usd(r.stake)+'</td><td class="r num">'+(r.pay===null?'—':usd(r.pay))+'</td><td class="r num '+(r.net===null?'zero':cls(r.net))+'">'+(r.net===null?'—':signed(r.net))+'</td><td class="r num">'+(r.bal===undefined?'—':'<span class="'+cls(r.bal)+'">'+signed(r.bal)+'</span>')+'</td></tr>'}).join('')+
+    '</tbody><tfoot><tr><td colspan="3">Settled totals</td><td class="r num">'+usd(tot.stake)+'</td><td class="r num">'+usd(tot.pay)+'</td><td class="r num '+cls(tot.net)+'">'+signed(tot.net)+'</td><td></td></tr></tfoot></table></div>';
+  h+='<div class="h3s">Recent activity by '+esc(m.name)+'</div>';
+  h+=mine.length?'<div class="scroll"><table class="tbl"><tbody>'+mine.map(function(l){return '<tr><td class="mono" style="white-space:nowrap">'+esc(tstamp(l.ts))+'</td><td>'+esc(l.text)+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="mc-sub">Nothing logged yet.</div>';
+  $('#sheet').innerHTML=h;
+}
+
+/* ---------- win celebration ---------- */
+var winTimer=null,winRaf=null;
+function celebrate(b){
+  var net=(b.payoutC||0)-(b.stakeC||0),ids=b.participants||[],sh=shares(b);
+  $('#winE').textContent='Cha-ching · '+(b.market||'');hideLoss();
+  $('#winA').textContent=signed(net)+' for the club';
+  $('#winM').textContent=ids.map(function(i){return nameOf(i)+' '+signed(sh.net[i])}).join('  ·  ');
+  var w=$('#win'),c=$('#winfx');w.classList.remove('on');void w.offsetWidth;w.classList.add('on');
+  clearTimeout(winTimer);cancelAnimationFrame(winRaf);
+  var ctx=c.getContext('2d'),W=c.width=window.innerWidth,H=c.height=window.innerHeight;
+  var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  winTimer=setTimeout(function(){w.classList.remove('on');cancelAnimationFrame(winRaf)},4700);
+  if(calm){ctx.clearRect(0,0,W,H);return}
+  var P=[],cols=['#4dffc3','#ffd23f','#ffffff','#7ee8ff','#ff8a7a'],i,t0=performance.now();
+  function burst(x,y,n,spd){
+    for(var k=0;k<n;k++){
+      var a=Math.random()*Math.PI*2,s=spd*(.35+Math.random()*.9),coin=Math.random()<.45;
+      P.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-spd*.55,r:coin?5+Math.random()*5:0,w:6+Math.random()*7,h:3+Math.random()*5,rot:Math.random()*6,vr:(Math.random()-.5)*.45,col:cols[Math.floor(Math.random()*cols.length)],coin:coin,ph:Math.random()*6,life:1});
+    }
+  }
+  burst(W*.5,H*.42,120,13);
+  function frame(now){
+    var el=now-t0;ctx.clearRect(0,0,W,H);
+    for(i=P.length-1;i>=0;i--){
+      var p=P[i];p.vy+=.28;p.vx*=.992;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;
+      if(el>3200)p.life-=.02;
+      if(p.y>H+30||p.life<=0){P.splice(i,1);continue}
+      ctx.save();ctx.globalAlpha=Math.max(0,p.life);ctx.translate(p.x,p.y);
+      if(p.coin){
+        var sx=Math.abs(Math.cos(p.rot+p.ph));ctx.scale(Math.max(.12,sx),1);
+        ctx.beginPath();ctx.arc(0,0,p.r+3,0,6.283);ctx.fillStyle='#ffd23f';ctx.fill();
+        ctx.beginPath();ctx.arc(0,0,p.r+3,0,6.283);ctx.lineWidth=1.5;ctx.strokeStyle='#c98a00';ctx.stroke();
+        ctx.beginPath();ctx.arc(0,0,p.r,0,6.283);ctx.strokeStyle='#fff1a8';ctx.lineWidth=1;ctx.stroke();
+      }else{ctx.rotate(p.rot);ctx.fillStyle=p.col;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h)}
+      ctx.restore();
+    }
+    if(P.length||el<900)winRaf=requestAnimationFrame(frame);
+  }
+  winRaf=requestAnimationFrame(frame);
+}
+var lossTimer=null;
+function hideLoss(){clearTimeout(lossTimer);var l=$('#loss');if(l)l.classList.remove('on')}
+function showLoss(b){
+  var net=(b.payoutC||0)-(b.stakeC||0),ids=b.participants||[],sh=shares(b);
+  $('#lossE').textContent='Tough one · '+(b.market||'');
+  $('#lossA').textContent=signed(net)+' for the club';
+  $('#lossM').textContent=ids.map(function(i){return nameOf(i)+' '+signed(sh.net[i])}).join('  ·  ');
+  var w=$('#win');if(w)w.classList.remove('on');
+  var l=$('#loss');l.classList.remove('on');void l.offsetWidth;l.classList.add('on');
+  clearTimeout(lossTimer);lossTimer=setTimeout(hideLoss,9000);
+}
+(function(){
+  var l=$('#loss');
+  l.addEventListener('click',function(e){if(e.target.id==='lossGo'){hideLoss();openBet()}else hideLoss()});
+})();
+var prevStatus=null;
+function detectWins(){
+  var cur={};S.bets.forEach(function(b){cur[b.id]=b.status});
+  if(prevStatus!==null){
+    S.bets.forEach(function(b){
+      var was=prevStatus[b.id],fresh=(Date.now()-(b.settledAt||b.createdAt||0))<120000;
+      if(b.status==='won'&&fresh&&((was&&was!=='won')||(!was)))celebrate(b);
+      else if(b.status==='lost'&&fresh&&((was&&was!=='lost')||(!was)))showLoss(b);
+    });
+  }
+  prevStatus=cur;
+}
+
+/* ---------- backdrop photo ---------- */
+function applyBackdrop(img){
+  var b=$('#bgimg');
+  if(img&&/^data:image\//.test(img))b.style.backgroundImage='url("'+img+'")';
+  else b.style.backgroundImage=''
+}
+function readBackdrop(file){
+  return new Promise(function(res,rej){
+    if(!file||!/^image\//.test(file.type)){rej(new Error('Choose an image file'));return}
+    var url=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      URL.revokeObjectURL(url);
+      var W=Math.min(1600,im.width),q=.78,out='',t,H,c;
+      for(t=0;t<14;t++){
+        H=Math.round(im.height*W/im.width);c=document.createElement('canvas');c.width=W;c.height=H;
+        c.getContext('2d').drawImage(im,0,0,W,H);out=c.toDataURL('image/jpeg',q);
+        if(out.length<235000)break;
+        if(q>.5)q-=.07;else W=Math.round(W*.85);
+      }
+      if(out.length>=240000)rej(new Error('That image is too detailed to store'));else res(out);
+    };
+    im.onerror=function(){URL.revokeObjectURL(url);rej(new Error('That image could not be read'))};
+    im.src=url;
+  });
+}
+async function setBackdrop(file){
+  if(!guard())return;
+  try{
+    var img=await readBackdrop(file);
+    await S.db.doc('settings/backdrop').set({img:img,by:S.actor,ts:Date.now()});
+    await addLog('backdrop',nameOf(S.actor)+' set a new backdrop photo.',null);
+    toast('Backdrop updated for everyone.');
+  }catch(e){fail(e)}
+}
+async function resetBackdrop(){
+  if(!guard())return;
+  try{
+    await S.db.doc('settings/backdrop').delete();
+    await addLog('backdrop',nameOf(S.actor)+' reset the backdrop to the default.',null);
+    toast('Backdrop reset.');
+  }catch(e){fail(e)}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-act]');
+  if(e.target.id==='modal'){closeModal();return}
+  if(!t)return;
+  var a=t.dataset.act,id=t.dataset.id;
+  if(a==='close')closeModal();
+  else if(a==='new-bet')openBet();
+  else if(a==='audit')openAudit(id);
+  else if(a==='settle')openSettle(id);
+  else if(a==='void')openVoid(id);
+  else if(a==='reopen')reopen(id);
+  else if(a==='edit-bet')openBet(id);
+  else if(a==='del-bet')openDelete(id);
+  else if(a==='replay'){var rb=betById(id);if(rb)celebrate(rb)}
+  else if(a==='add-member')openAddMember();
+  else if(a==='card-photo'){if(!guard())return;photoFor=id;$('#cardFile').click()}
+  else if(a==='pick-photo'){var f=$('#photoIn');if(f)f.click()}
+  else if(a==='pick-new-photo'){var f2=$('#mFile');if(f2)f2.click()}
+  else if(a==='toggle-active')toggleActive(id);
+  else if(a==='set-bg'){if(!guard())return;$('#bgFile').click()}
+  else if(a==='reset-bg')resetBackdrop();
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&S.modal)closeModal();
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('camb')){e.preventDefault();e.target.click()}
+});
+document.addEventListener('submit',function(e){
+  e.preventDefault();var id=e.target.id;
+  if(id==='betForm')submitBet();else if(id==='settleForm')submitSettle();else if(id==='voidForm')submitVoid();else if(id==='memForm')submitMember();else if(id==='delForm')submitDelete();
+});
+document.addEventListener('input',function(e){
+  if(e.target.closest('#betForm'))betPreview();
+  if(e.target.closest('#settleForm'))settlePreview();
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.id==='actor'){if(t.value==='__new__'){t.value=(S.actor&&member(S.actor))?S.actor:'';openAddMember(true);return}S.actor=t.value||null;try{if(S.actor)localStorage.setItem('syn.actor',S.actor);else localStorage.removeItem('syn.actor')}catch(er){}render()}
+  else if(t.id==='lf'){S.logFilter=t.value;$('#audit').innerHTML=auditView()}
+  else if(t.id==='bgFile'&&t.files&&t.files[0]){setBackdrop(t.files[0]);t.value=''}
+  else if(t.id==='photoIn'&&t.files&&t.files[0]){changePhoto(t.files[0],S.modal&&S.modal.id);t.value=''}
+  else if(t.id==='cardFile'&&t.files&&t.files[0]){changePhoto(t.files[0],photoFor);t.value=''}
+  else if(t.id==='mFile'&&t.files&&t.files[0]){readPhoto(t.files[0]).then(function(p){pendingPhoto=p;$('#mPrev').innerHTML='<img class="av" style="--s:64px" src="'+esc(p)+'" alt="Preview">'}).catch(fail)}
+  else if(t.closest&&t.closest('#betForm'))betPreview();
+  else if(t.closest&&t.closest('#settleForm'))settlePreview();
+});
+
+/* ---------- data ---------- */
+function setStatus(live,txt){var s=$('#status');s.className='status'+(live?' live':'');s.querySelector('span').textContent=txt}
+async function boot(){
+  startQuotes();
+  var cfg=window.FIREBASE_CONFIG;
+  if(!cfg||!cfg.apiKey||/PASTE/i.test(cfg.apiKey)||!window.firebase){setStatus(false,'Not set up yet');$('#standings').innerHTML='<div class="glass empty"><h3>Almost there</h3>The database is not connected yet. Open firebase-config.js and paste in your Firebase settings (see SETUP.md).</div>';return}
+  var db=null;try{firebase.initializeApp(cfg);db=firebase.firestore()}catch(e){}
+  if(!db){setStatus(false,'Could not reach the ledger');$('#standings').innerHTML='<div class="glass empty"><h3>Could not reach the books</h3>Check the Firebase settings and refresh.</div>';return}
+  S.db=db;S.canWrite=true;S.isOwner=false;
+  var slow=setTimeout(function(){if(!S.gotM)setStatus(false,'Still reaching the ledger...')},10000);
+  function onErr(){setStatus(false,'Live updates paused')}
+  db.collection('members').onSnapshot(function(snap){
+    S.members=snap.docs.map(function(d){var o=Object.assign({},d.data()||{});o.id=d.id;return o}).sort(function(a,b){return (a.order||0)-(b.order||0)||(a.createdAt||0)-(b.createdAt||0)});
+    if(!S.members.length&&!snap.metadata.fromCache&&!S.seeded){S.seeded=true;['Rohith','Prakash','Varun','Naresh'].forEach(function(n,i){db.doc('members/'+n.toLowerCase()).set({name:n,active:true,order:i,createdAt:Date.now()+i})})}
+    S.gotM=true;if(!snap.metadata.fromCache){clearTimeout(slow);setStatus(true,'Live')}sched();
+  },onErr);
+  db.collection('bets').onSnapshot(function(snap){
+    S.bets=snap.docs.map(function(d){var o=Object.assign({},d.data()||{});o.id=d.id;return o});
+    if(!snap.metadata.fromCache||prevStatus!==null)detectWins();
+    sched();
+  },onErr);
+  db.doc('settings/backdrop').onSnapshot(function(snap){
+    var d=snap.exists?snap.data():null;applyBackdrop(d&&d.img);
+  },onErr);
+  db.collection('log').orderBy('ts','desc').limit(600).onSnapshot(function(snap){
+    S.log=snap.docs.map(function(d){var o=Object.assign({},d.data()||{});o.id=d.id;return o});sched();
+  },onErr);
+  sched();
+}
+render();
+boot();
+})();
+</script>
+</body>
+</html>
