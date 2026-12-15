@@ -109,6 +109,7 @@ h2.sh{font-family:var(--serif);font-weight:800;font-size:30px;margin:0;letter-sp
 .lead{position:absolute;top:-11px;left:22px;background:var(--sun);color:#3a2d00;font-family:var(--mono);font-size:10px;letter-spacing:.2em;padding:3px 10px;border-radius:999px;font-weight:600}
 .pl-top{display:flex;align-items:center;gap:11px;padding-right:18px}
 .pl-name{font-family:var(--serif);font-size:18px;font-weight:700;line-height:1.1}
+.pl.me .pl-name::after{content:' (you)';font-family:var(--sans);font-size:11px;font-weight:600;color:var(--mute)}
 .pl-sub{font-size:11px;color:var(--mute);margin-top:2px}
 .pl-net{font-family:var(--serif);font-size:22px;font-weight:800;line-height:1;letter-spacing:-.01em}
 .pl-row{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--mute);border-top:1px solid var(--line2);padding-top:8px;white-space:nowrap}
@@ -230,7 +231,7 @@ h2.sh{font-family:var(--serif);font-weight:800;font-size:30px;margin:0;letter-sp
 .a-head{display:flex;gap:26px;align-items:center;margin-bottom:24px;flex-wrap:wrap}
 .a-head h2{margin:0 0 6px;font-size:40px}
 .a-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:22px}
-.a-stats div{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(14,42,58,.03)}
+.a-stats>div{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(14,42,58,.03)}
 .a-stats .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
 .a-stats .v{font-family:var(--serif);font-size:24px;font-weight:800;margin-top:3px}
 .h3s{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#e0453f;margin:22px 0 8px}
@@ -502,12 +503,14 @@ function groupTotals(){
 var COLORS=['#ff5e5b','#10bfae','#f5a300','#4f6bff','#9b59ff','#ff8a3d','#35b34a','#6b7f8c'];
 function rankedList(st){return S.members.slice().sort(function(a,b){var d=st[b.id].net-st[a.id].net;return d||(a.order||0)-(b.order||0)})}
 function podiumView(){
-  var st=stats(),list=rankedList(st);
+  var st=stats(),list=rankedList(st),rankOf={};
+  list.forEach(function(m,i){rankOf[m.id]=i});
+  if(S.actor){var mi=-1;list.forEach(function(m,i){if(m.id===S.actor)mi=i});if(mi>0)list.unshift(list.splice(mi,1)[0])}
   var h='<div class="sh-row"><h2 class="sh">The standings</h2><span class="sub">Tap a card for the full audit</span></div><div class="podium">';
   list.forEach(function(m,i){
-    var x=st[m.id],roi=x.staked?(x.net/x.staked*100):null,lead=(i===0&&x.net>0);
-    h+='<button type="button" class="glass pl'+(lead?' first':'')+(m.active===false?' off':'')+'" data-act="audit" data-id="'+esc(m.id)+'">'+
-      (lead?'<span class="lead">LEADER</span>':'')+'<span class="rk">'+(i+1)+'</span>'+
+    var rk=rankOf[m.id],x=st[m.id],roi=x.staked?(x.net/x.staked*100):null,lead=(rk===0&&x.net>0);
+    h+='<button type="button" class="glass pl'+(lead?' first':'')+(m.id===S.actor?' me':'')+(m.active===false?' off':'')+'" data-act="audit" data-id="'+esc(m.id)+'">'+
+      (lead?'<span class="lead">LEADER</span>':'')+'<span class="rk">'+(rk+1)+'</span>'+
       '<div class="pl-top"><span class="avwrap">'+avatar(m.id,44)+(S.canWrite?'<span class="camb" role="button" tabindex="0" data-act="card-photo" data-id="'+esc(m.id)+'" title="'+(m.photo?'Change':'Add')+' photo for '+esc(m.name)+'" aria-label="'+(m.photo?'Change':'Add')+' photo for '+esc(m.name)+'">'+(m.photo?'✎':'+')+'</span>':'')+'</span><div><div class="pl-name">'+esc(m.name)+'</div><div class="pl-sub">'+(m.active===false?'Retired from new bets':x.bets+' bet'+(x.bets===1?'':'s')+' in')+'</div></div></div>'+
       '<div class="pl-net '+cls(x.net)+'">'+signed(x.net)+'</div>'+
       '<div class="pl-row"><span>Record <b>'+x.won+'–'+x.lost+'</b></span><span>ROI <b>'+(roi==null?'—':(roi>0?'+':'')+roi.toFixed(1)+'%')+'</b></span><span>At risk <b>'+usd(x.atRisk)+'</b></span></div>'+
@@ -918,10 +921,45 @@ async function toggleActive(id){
   }catch(e){fail(e)}
 }
 
+function memberBetCount(id){var n=0;S.bets.forEach(function(b){if((b.participants||[]).indexOf(id)>-1||b.placedBy===id)n++});return n}
+function openDelMember(id){
+  if(!guard())return;var m=member(id);if(!m)return;
+  var n=memberBetCount(id);
+  if(n>0){toast(m.name+' is part of '+n+' bet'+(n===1?'':'s')+', so they cannot be deleted. Use "Retire from new bets" instead.');return}
+  openModal('delm',id,'<h2>Delete '+esc(m.name)+'?</h2><p style="color:var(--mute);font-size:13px;margin:-8px 0 14px">This removes '+esc(m.name)+' from the club. They are not in any bets, so no results change. The audit log keeps a record that you did it.</p><form id="delmForm" data-id="'+esc(id)+'"><div class="acts-row"><button class="btn ghost" type="button" data-act="close">Keep them</button><button class="btn gold" type="submit">Delete member</button></div></form>');
+}
+async function submitDelMember(){
+  if(!guard())return;
+  var id=$('#delmForm').dataset.id,m=member(id);if(!m)return;
+  if(memberBetCount(id)>0){toast(m.name+' is in bets now, so they cannot be deleted.');return}
+  try{
+    await S.db.doc('members/'+id).delete();
+    await addLog('member',nameOf(S.actor)+' deleted member '+m.name+' (added by mistake).',null);
+    if(S.actor===id){S.actor=null;try{localStorage.removeItem('syn.actor')}catch(e){}}
+    closeModal();toast(m.name+' was removed.');
+  }catch(e){fail(e)}
+}
+
 /* ---------- audit modal ---------- */
 function openAudit(id){
   if(!member(id))return;
   openModal('audit',id,'',true);renderAudit();
+}
+function monthlyView(x){
+  var by={},keys=[];
+  x.rows.forEach(function(r){
+    if(r.v||r.net===null)return;
+    var k=String(r.b.date||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(k))return;
+    if(!by[k]){by[k]={net:0,staked:0,won:0,lost:0};keys.push(k)}
+    var o=by[k];o.net+=r.net;o.staked+=r.stake;if(r.b.status==='won')o.won++;else o.lost++;
+  });
+  if(!keys.length)return '<div class="mc-sub">No settled bets yet. Wins and losses will add up here month by month.</div>';
+  keys.sort().reverse();
+  var mx=Math.max.apply(null,keys.map(function(k){return Math.abs(by[k].net)}).concat([1]));
+  return '<div class="scroll"><table class="tbl"><thead><tr><th>Month</th><th class="r">Record</th><th class="r">Staked</th><th></th><th class="r">Profit / loss</th></tr></thead><tbody>'+keys.map(function(k){
+    var o=by[k],pr=k.split('-'),lab=new Date(+pr[0],+pr[1]-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}),w=Math.max(Math.round(Math.abs(o.net)/mx*100),o.net?3:0);
+    return '<tr><td>'+esc(lab)+'</td><td class="r num">'+o.won+'\u2013'+o.lost+'</td><td class="r num">'+usd(o.staked)+'</td><td style="width:26%"><div class="lb-bar"><i class="'+(o.net<0?'neg':'pos')+'" style="width:'+w+'%"></i></div></td><td class="r num '+cls(o.net)+'">'+signed(o.net)+'</td></tr>';
+  }).join('')+'</tbody></table></div>';
 }
 function renderAudit(){
   var m=member(S.modal.id);if(!m)return;
@@ -931,8 +969,9 @@ function renderAudit(){
   var mine=S.log.filter(function(l){return l.actor===m.id}).slice(0,12);
   var h='<button class="x" type="button" data-act="close" aria-label="Close">&times;</button>'+
    '<div class="a-head">'+avatar(m.id,120,'ring')+'<div><div class="eyebrow">Member audit</div><h2>'+esc(m.name)+'</h2>'+
-   '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(S.canWrite?'<button class="btn sm" type="button" data-act="pick-photo">'+(m.photo?'Change photo':'Add photo')+'</button><input type="file" id="photoIn" accept="image/*" hidden><button class="btn sm ghost" type="button" data-act="toggle-active" data-id="'+esc(m.id)+'">'+(m.active===false?'Reactivate':'Retire from new bets')+'</button>':'')+'</div></div></div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(S.canWrite?'<button class="btn sm" type="button" data-act="pick-photo">'+(m.photo?'Change photo':'Add photo')+'</button><input type="file" id="photoIn" accept="image/*" hidden><button class="btn sm ghost" type="button" data-act="toggle-active" data-id="'+esc(m.id)+'">'+(m.active===false?'Reactivate':'Retire from new bets')+'</button><button class="btn sm ghost danger" type="button" data-act="del-member" data-id="'+esc(m.id)+'">Delete member</button>':'')+'</div></div></div>'+
    '<div class="a-stats"><div><div class="k">Net winnings</div><div class="v '+cls(x.net)+'">'+signed(x.net)+'</div></div><div><div class="k">Staked (settled)</div><div class="v">'+usd(x.staked)+'</div></div><div><div class="k">Record</div><div class="v">'+x.won+'–'+x.lost+'</div></div><div><div class="k">ROI</div><div class="v">'+(roi==null?'—':(roi>0?'+':'')+roi.toFixed(1)+'%')+'</div></div><div><div class="k">At risk now</div><div class="v">'+usd(x.atRisk)+'</div></div></div>'+
+   '<div class="h3s">Monthly profit &amp; loss</div>'+monthlyView(x)+
    '<div class="h3s">Ledger</div>';
   if(!rows.length)h+='<div class="empty" style="padding:24px">'+esc(m.name)+' has not been in on a bet yet.</div>';
   else h+='<div class="scroll"><table class="tbl"><thead><tr><th>Day</th><th>Bet</th><th>Status</th><th class="r">Stake share</th><th class="r">Payout share</th><th class="r">Net</th><th class="r">Balance</th></tr></thead><tbody>'+
@@ -1074,6 +1113,7 @@ document.addEventListener('click',function(e){
   else if(a==='pick-photo'){var f=$('#photoIn');if(f)f.click()}
   else if(a==='pick-new-photo'){var f2=$('#mFile');if(f2)f2.click()}
   else if(a==='toggle-active')toggleActive(id);
+  else if(a==='del-member')openDelMember(id);
   else if(a==='set-bg'){if(!guard())return;$('#bgFile').click()}
   else if(a==='reset-bg')resetBackdrop();
 });
@@ -1083,7 +1123,7 @@ document.addEventListener('keydown',function(e){
 });
 document.addEventListener('submit',function(e){
   e.preventDefault();var id=e.target.id;
-  if(id==='betForm')submitBet();else if(id==='settleForm')submitSettle();else if(id==='voidForm')submitVoid();else if(id==='memForm')submitMember();else if(id==='delForm')submitDelete();
+  if(id==='betForm')submitBet();else if(id==='settleForm')submitSettle();else if(id==='voidForm')submitVoid();else if(id==='memForm')submitMember();else if(id==='delForm')submitDelete();else if(id==='delmForm')submitDelMember();
 });
 document.addEventListener('input',function(e){
   if(e.target.closest('#betForm'))betPreview();
